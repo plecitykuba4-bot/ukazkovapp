@@ -28,6 +28,34 @@ const db = new PrismaClient({
 
 const DEMO_PASSWORD = "ChangeMe123!";
 
+// Statické, licencované fotografie jsou součástí repozitáře — na Vercelu tak
+// fungují bez zapisování souborů za běhu a ukážou návštěvníkům reálnou galerii.
+const DEMO_EXERCISE_MEDIA = [
+  { exercise: "Bench press", storageKey: "/demo-media/bench-press.jpg" },
+  { exercise: "Dřep s velkou činkou", storageKey: "/demo-media/barbell-squat.jpg" },
+] as const;
+
+async function ensureDemoExerciseMedia() {
+  const trainer = await db.trainer.findFirst({ select: { id: true } });
+  if (!trainer) return;
+  for (const item of DEMO_EXERCISE_MEDIA) {
+    const exercise = await db.exercise.findFirst({
+      where: { trainerId: trainer.id, name: item.exercise },
+      select: { id: true },
+    });
+    if (!exercise) continue;
+    const exists = await db.exerciseMedia.findFirst({
+      where: { exerciseId: exercise.id, storageKey: item.storageKey },
+      select: { id: true },
+    });
+    if (!exists) {
+      await db.exerciseMedia.create({
+        data: { exerciseId: exercise.id, kind: "IMAGE", storageKey: item.storageKey },
+      });
+    }
+  }
+}
+
 /**
  * Rozepíše cvik na jednotlivé série.
  *
@@ -147,6 +175,7 @@ const TEMPLATES: TemplateSeed[] = [
 async function main() {
   const existingUsers = await db.user.count();
   if (existingUsers > 0) {
+    await ensureDemoExerciseMedia();
     console.log("✅ Databáze už obsahuje data — seed se bezpečně přeskočil.");
     return;
   }
@@ -201,6 +230,7 @@ async function main() {
     });
     exerciseByName.set(ex.name, created.id);
   }
+  await ensureDemoExerciseMedia();
 
   console.log("📚 Vytvářím knihovnu šablon trenéra…");
   // Šablony bez klienta = knihovna, ze které trenér kopíruje.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ImagePlus, LoaderCircle, Trash2, Video } from "lucide-react";
+import { ImagePlus, LoaderCircle, Trash2, Video, X, ZoomIn } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 type Media = { id: string; kind: string; storageKey: string };
@@ -18,6 +18,47 @@ export function ExerciseImageUpload({ exerciseId, media }: { exerciseId: string;
   const [message, setMessage] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [selectedImage, setSelectedImage] = useState<Media | null>(null);
+
+  const prepareImage = async (file: File): Promise<File> => {
+    if (!file.type.match(/^image\/(jpeg|png|webp)$/)) return file;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const longestSide = Math.max(bitmap.width, bitmap.height);
+      if (longestSide <= 1600 && file.size <= 2 * 1024 * 1024) {
+        bitmap.close();
+        return file;
+      }
+      const scale = Math.min(1, 1600 / longestSide);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) { bitmap.close(); return file; }
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+      if (!blob || blob.size >= file.size) return file;
+      return new File([blob], `${file.name.replace(/\.[^.]+$/, "") || "fotka"}.jpg`, { type: "image/jpeg" });
+    } catch { return file; }
+  };
+
+  const sendUpload = (file: File) => new Promise<{ ok: boolean; status: number; error?: string }>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", `/api/exercises/${exerciseId}/image`);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) setMessage(`Nahrávám fotku… ${Math.round((event.loaded / event.total) * 100)} %`);
+    };
+    request.onerror = () => reject(new Error("network"));
+    request.onload = () => {
+      let result: { error?: string } = {};
+      try { result = JSON.parse(request.responseText) as { error?: string }; } catch { /* empty response */ }
+      resolve({ ok: request.status >= 200 && request.status < 300, status: request.status, error: result.error });
+    };
+    const data = new FormData();
+    data.set("image", file);
+    request.send(data);
+  });
 
   const upload = async (file?: File) => {
     if (!file) return;
@@ -28,14 +69,12 @@ export function ExerciseImageUpload({ exerciseId, media }: { exerciseId: string;
       return;
     }
     setUploading(true);
-    setMessage(null);
+    setMessage(isVideo ? "Nahrávám video…" : "Připravuji menší fotku pro rychlé nahrání…");
     try {
-      const data = new FormData();
-      data.set("image", file);
-      const response = await fetch(`/api/exercises/${exerciseId}/image`, { method: "POST", body: data });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        setMessage(response.status === 413 ? "Soubor je příliš velký. Fotka může mít 60 MB, video 200 MB." : result.error ?? "Fotku se nepodařilo nahrát.");
+      const uploadFile = isVideo ? file : await prepareImage(file);
+      const result = await sendUpload(uploadFile);
+      if (!result.ok) {
+        setMessage(result.status === 413 ? "Soubor je příliš velký. Fotka může mít 60 MB, video 200 MB." : result.error ?? "Fotku se nepodařilo nahrát.");
         return;
       }
       setMessage("Soubor je uložený a uvidí ho i klient.");
@@ -76,8 +115,11 @@ export function ExerciseImageUpload({ exerciseId, media }: { exerciseId: string;
       {media.length > 0 && <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
         {media.map((item, index) => <li key={item.id} className="relative aspect-square overflow-hidden rounded-lg border border-border bg-surface-muted">
           {item.kind === "IMAGE" ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={mediaSrc(item)} alt={`Technika cviku ${index + 1}`} className="size-full object-cover" />
+            <button type="button" onClick={() => setSelectedImage(item)} className="group size-full" aria-label={`Otevřít fotku techniky cviku ${index + 1} přes celou obrazovku`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={mediaSrc(item)} alt={`Technika cviku ${index + 1}`} className="size-full object-cover" />
+              <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/35 group-hover:opacity-100"><ZoomIn aria-hidden="true" className="size-6" /></span>
+            </button>
           ) : <div className="flex size-full flex-col items-center justify-center gap-1 text-muted-foreground"><Video className="size-6" /><span className="text-xs font-semibold">Video</span></div>}
           <button type="button" onClick={() => remove(item)} disabled={deletingId !== null} aria-label={`Smazat soubor ${index + 1}`} className="absolute right-1 top-1 flex size-7 items-center justify-center rounded-full bg-background/95 text-danger shadow-sm disabled:opacity-60">
             {deletingId === item.id ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
@@ -85,6 +127,13 @@ export function ExerciseImageUpload({ exerciseId, media }: { exerciseId: string;
         </li>)}
       </ul>}
       {message && <p className="mt-2 text-sm font-medium text-muted-foreground">{message}</p>}
+      {selectedImage && <div role="dialog" aria-modal="true" aria-label="Náhled fotky cviku" className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" onClick={() => setSelectedImage(null)}>
+        <div className="relative flex max-h-full w-full max-w-4xl flex-col items-end gap-3" onClick={(event) => event.stopPropagation()}>
+          <button type="button" onClick={() => setSelectedImage(null)} className="flex min-h-touch items-center gap-2 rounded-[var(--radius-button)] bg-surface px-4 font-bold text-foreground"><X aria-hidden="true" className="size-5" />Zavřít náhled</button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={mediaSrc(selectedImage)} alt="Zvětšená fotka techniky cviku" className="max-h-[calc(100dvh-7rem)] w-auto max-w-full rounded-xl object-contain" />
+        </div>
+      </div>}
     </div>
   );
 }

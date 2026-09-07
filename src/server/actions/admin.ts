@@ -10,7 +10,7 @@ import { EXERCISES } from "../../../prisma/seed-exercises";
 const TrainerSchema = z.object({
   name: z.string().trim().min(2, "Zadejte celé jméno trenéra.").max(100),
   email: z.string().trim().email("E-mail nemá správný tvar.").max(254),
-  password: z.string().min(12, "Heslo musí mít alespoň 12 znaků.").max(200),
+  password: z.string().min(8, "Heslo musí mít alespoň 8 znaků.").max(200),
 });
 
 export type AdminActionState = { error?: string; success?: string };

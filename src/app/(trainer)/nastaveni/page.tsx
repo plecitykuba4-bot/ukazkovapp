@@ -6,6 +6,7 @@ import { db } from "@/server/db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatsCard } from "@/components/shared/stats-card";
+import { ChangePasswordForm } from "@/components/shared/change-password-form";
 import { formatDate, formatNumber } from "@/lib/format";
 
 export const metadata = { title: "Můj profil — Fitness trenér" };
@@ -64,6 +65,11 @@ export default async function TrainerProfilePage() {
             </p>
           )}
         </CardContent>
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader><CardTitle>Změna hesla</CardTitle></CardHeader>
+        <CardContent><ChangePasswordForm /></CardContent>
       </Card>
 
       <h2 className="mt-8 mb-3 text-2xl font-bold">Vaše čísla</h2>

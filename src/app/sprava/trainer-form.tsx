@@ -29,7 +29,7 @@ export function TrainerForm() {
       </div>
       <div>
         <Label htmlFor="password">Dočasné heslo</Label>
-        <Input id="password" name="password" type="password" minLength={12} autoComplete="new-password" required />
+        <Input id="password" name="password" type="password" minLength={8} autoComplete="new-password" required />
       </div>
       {state.error && <p role="alert" className="sm:col-span-2 text-sm font-semibold text-danger">{state.error}</p>}
       {state.success && <p role="status" className="sm:col-span-2 text-sm font-semibold text-success">{state.success}</p>}

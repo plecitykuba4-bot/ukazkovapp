@@ -7,7 +7,7 @@ import { createPasswordReset, resetPassword, sendPasswordResetEmail } from "@/se
 export type ResetRequestState = { error?: string; success?: string };
 
 const EmailSchema = z.string().trim().email();
-const PasswordSchema = z.string().min(12, "Heslo musí mít alespoň 12 znaků.").max(200);
+const PasswordSchema = z.string().min(8, "Heslo musí mít alespoň 8 znaků.").max(200);
 
 /** Vždy stejná odpověď — útočník nezjistí, které e-maily v aplikaci existují. */
 export async function requestPasswordResetAction(_previous: ResetRequestState, formData: FormData): Promise<ResetRequestState> {

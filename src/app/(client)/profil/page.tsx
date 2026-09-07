@@ -3,6 +3,7 @@ import { logoutAction } from "@/server/auth/actions";
 import { db } from "@/server/db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ChangePasswordForm } from "@/components/shared/change-password-form";
 import { LogOut } from "lucide-react";
 import { formatDate } from "@/lib/format";
 
@@ -44,6 +45,11 @@ export default async function ProfilePage() {
             ))}
           </dl>
         </CardContent>
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader><CardTitle>Změna hesla</CardTitle></CardHeader>
+        <CardContent><ChangePasswordForm /></CardContent>
       </Card>
 
       <form action={logoutAction} className="mt-6">

@@ -66,8 +66,8 @@ export async function POST(
         : source;
       const optimized = await sharp(input)
         .rotate()
-        .resize({ width: 2400, height: 2400, fit: "inside", withoutEnlargement: true })
-        .jpeg({ quality: 86, mozjpeg: true })
+        .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
+        .jpeg({ quality: 80, mozjpeg: true })
         .toBuffer();
       kind = "IMAGE";
       filename = `${exercise.id}-${randomUUID()}.jpg`;

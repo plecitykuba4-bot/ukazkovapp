@@ -13,5 +13,5 @@ function Submit() { const { pending } = useFormStatus(); return <Button type="su
 export function NewPasswordForm({ token }: { token: string }) {
   const actionWithToken = setNewPasswordAction.bind(null, token);
   const [state, action] = useActionState(actionWithToken, {} as NewPasswordState);
-  return <form action={action} className="flex flex-col gap-5"><div><Label htmlFor="password">Nové heslo</Label><Input id="password" name="password" type="password" autoComplete="new-password" minLength={12} required /></div><div><Label htmlFor="passwordConfirmation">Zopakovat heslo</Label><Input id="passwordConfirmation" name="passwordConfirmation" type="password" autoComplete="new-password" minLength={12} required /></div>{state.error && <p role="alert" className="font-semibold text-danger">{state.error}</p>}<Submit /></form>;
+  return <form action={action} className="flex flex-col gap-5"><div><Label htmlFor="password">Nové heslo</Label><Input id="password" name="password" type="password" autoComplete="new-password" minLength={8} required /></div><div><Label htmlFor="passwordConfirmation">Zopakovat heslo</Label><Input id="passwordConfirmation" name="passwordConfirmation" type="password" autoComplete="new-password" minLength={8} required /></div>{state.error && <p role="alert" className="font-semibold text-danger">{state.error}</p>}<Submit /></form>;
 }
