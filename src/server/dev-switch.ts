@@ -11,7 +11,9 @@ import { db } from "@/server/db";
  */
 
 export function isDevSwitchEnabled(): boolean {
-  return process.env.NODE_ENV === "development" || process.env.DEMO_MODE === "true";
+  // Tento repozitář je výhradně veřejná demo kopie. Přepínač rolí proto
+  // zůstává aktivní i v produkčním buildu na Vercelu.
+  return true;
 }
 
 export type DevUser = {
