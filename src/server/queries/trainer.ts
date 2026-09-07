@@ -42,7 +42,9 @@ export async function getTrainerOverview(trainerId: string) {
       clientId: true,
       client: { select: { user: { select: { name: true } } } },
     },
-    take: 200,
+    // Veřejné demo zobrazuje jen několik posledních aktivit. Menší limit
+    // výrazně zrychlí první render i pokud někdo později přidá další data.
+    take: 40,
   });
 
   const lastByClient = new Map<string, (typeof lastWorkouts)[number]>();
