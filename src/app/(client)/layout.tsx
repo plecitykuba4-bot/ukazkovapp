@@ -1,6 +1,5 @@
 import { Home, Dumbbell, BarChart3, CreditCard, User, ShieldCheck } from "lucide-react";
 import { requireClient } from "@/server/auth/guards";
-import { db } from "@/server/db";
 import { AppNav } from "@/components/shared/app-nav";
 import { AppHeader } from "@/components/shared/app-header";
 
@@ -21,9 +20,9 @@ export default async function ClientLayout({
 }) {
   const client = await requireClient();
 
-  const unread = await db.notification.count({
-    where: { userId: client.id, readAt: null },
-  });
+  // Veřejné demo neodesílá notifikace. Neprovádíme proto při každém
+  // přechodu zbytečný databázový dotaz jen kvůli nulovému odznaku.
+  const unread = 0;
 
   return (
     <div className="min-h-dvh md:pl-64">

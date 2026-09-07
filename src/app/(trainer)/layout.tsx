@@ -6,7 +6,6 @@ import {
   CreditCard,
 } from "lucide-react";
 import { requireTrainer } from "@/server/auth/guards";
-import { db } from "@/server/db";
 import { AppNav } from "@/components/shared/app-nav";
 import { AppHeader } from "@/components/shared/app-header";
 
@@ -27,9 +26,9 @@ export default async function TrainerLayout({
 }) {
   const trainer = await requireTrainer();
 
-  const unread = await db.notification.count({
-    where: { userId: trainer.id, readAt: null },
-  });
+  // Veřejné demo neodesílá notifikace. Neprovádíme proto při každém
+  // přechodu zbytečný databázový dotaz jen kvůli nulovému odznaku.
+  const unread = 0;
 
   return (
     <div className="min-h-dvh md:pl-64">
