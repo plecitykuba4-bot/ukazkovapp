@@ -10,12 +10,8 @@ export async function getRvx(): Promise<Rvx | null> {
   if (!raw) return null;
   try {
     const j = JSON.parse(decodeURIComponent(raw));
-    const color = /^#[0-9a-f]{6}$/i.test(j.c) ? j.c : "";
-    return {
-      name: String(j.n || "").slice(0, 60),
-      color,
-      mods: Array.isArray(j.m) ? j.m.filter((x: unknown) => (ALL_MODS as readonly string[]).includes(String(x))) : [...ALL_MODS],
-    };
+    // Jedna univerzální ukázka: vždy všechny části a výchozí barva.
+    return { name: String(j.n || "").slice(0, 60), color: "", mods: [...ALL_MODS] };
   } catch {
     return null;
   }
