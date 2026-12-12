@@ -275,7 +275,7 @@ function DayStrip({ days, selected }: { days: TrainerCalendarData["days"]; selec
           aria-current={d.ymd === selected ? "date" : undefined}
           className={cn(
             "flex flex-col items-center rounded-[10px] border py-1.5 text-[11px] font-bold",
-            d.ymd === selected ? "border-foreground! bg-foreground text-background" : "border-border bg-surface text-muted-foreground",
+            d.ymd === selected ? "border-primary! bg-foreground text-background" : "border-border bg-surface text-muted-foreground",
           )}
         >
           {d.short}
@@ -697,7 +697,7 @@ function AddBookingForm({
                   onClick={() => setWeekdays((list) => (active ? list.filter((d) => d !== day) : [...list, day].sort((a, b) => a - b)))}
                   className={cn(
                     "min-h-10 rounded-[var(--radius-button)] border text-sm font-bold",
-                    active ? "border-foreground! bg-foreground text-background" : "border-border bg-surface",
+                    active ? "border-primary! bg-foreground text-background" : "border-border bg-surface",
                     locked && "opacity-100",
                   )}
                 >

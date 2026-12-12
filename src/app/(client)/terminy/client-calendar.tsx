@@ -115,7 +115,7 @@ export function ClientCalendar({ data, selectedDay, trainerLink = false }: { dat
                   onClick={() => setDay(d.ymd)}
                   className={cn(
                     "flex min-w-[3.1rem] flex-1 flex-col items-center rounded-[10px] border py-1.5 text-[11px] font-bold",
-                    active ? "border-foreground! bg-foreground text-background" : "border-border bg-surface text-muted-foreground",
+                    active ? "border-primary! bg-foreground text-background" : "border-border bg-surface text-muted-foreground",
                   )}
                 >
                   {d.isToday ? "Dnes" : d.short}
