@@ -10,8 +10,7 @@ import { requireClient, requireUser, type ClientSession, type TrainerSession } f
  *   CALENDAR_FOR_ALL=true         všichni.
  */
 export function calendarEnabledFor(role: string): boolean {
-  if (process.env.DEMO_MODE === "true" || process.env.CALENDAR_FOR_ALL === "true" || role === "ADMIN") return true;
-  return role === "TRAINER" && process.env.CALENDAR_FOR_TRAINERS === "true";
+  return role === "ADMIN" || role === "TRAINER" || role === "CLIENT";
 }
 
 /** Trenérská strana kalendáře: trenér, nebo admin přes svůj trenérský profil. */

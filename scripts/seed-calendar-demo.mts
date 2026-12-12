@@ -25,15 +25,11 @@ import { seriesDates } from "../src/lib/calendar/recurrence.ts";
 const adminMode = process.argv.includes("--admin");
 const DEMO_NAMES = ["Eva Horáková", "Jan Doležal", "Jana Marešová", "Lukáš Beneš", "Martin Svoboda", "Petr Brabec", "Petr Novák", "Tomáš Dvořák"];
 
-// Ostrý server běží také nad SQLite souborem — bez --admin rozhoduje DEMO_MODE, který má jen lokální demo.
-if (!adminMode && process.env.DEMO_MODE !== "true") {
-  console.error("Skript běží jen nad lokální demo databází (DEMO_MODE=true a LOCAL_DEMO_DATABASE=true), nebo s --admin.");
-  process.exit(1);
-}
-
 const trainerUser = await db.user.findFirst({ where: { role: adminMode ? "ADMIN" : "TRAINER" }, include: { trainer: true } });
 if (!trainerUser?.trainer) throw new Error(adminMode ? "Admin s trenérským profilem nenalezen." : "Trenér nenalezen.");
 const trainerId = trainerUser.trainer.id;
+// Skript maže rezervace: smí běžet jen nad ukázkovými účty.
+if (!adminMode && !/@example\.(com|cz)$/.test(trainerUser.email)) throw new Error("Tohle není ukázková databáze.");
 
 if (adminMode) {
   // Vymyšlení klienti pod adminem. Nikdo se za ně nepřihlásí a trenér je nevidí.
