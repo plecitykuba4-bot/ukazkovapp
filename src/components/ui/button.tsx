@@ -14,9 +14,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          "bg-primary text-primary-foreground hover:bg-primary-hover shadow-[0_0_0_1px_rgb(183_255_34_/_0.12)]",
+          "bg-primary text-primary-foreground hover:bg-primary-hover shadow-[0_10px_26px_-10px_var(--primary)]",
         secondary:
-          "bg-surface text-foreground border border-border hover:border-primary/60 hover:bg-surface-muted",
+          "bg-[var(--glass-strong)] text-foreground border border-[var(--glass-border)] hover:border-primary/60",
         success:
           "bg-success text-success-foreground hover:opacity-90 shadow-sm",
         danger: "bg-danger text-danger-foreground hover:opacity-90 shadow-sm",

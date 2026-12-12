@@ -22,7 +22,7 @@ export function AppHeader({
   unreadCount: number;
 }) {
   return (
-    <header className="flex items-center justify-between gap-3 border-b border-primary/25 bg-background/90 px-4 py-2 backdrop-blur-xl">
+    <header className="flex items-center justify-between gap-3 px-4 py-2">
       <Link
         href={profileHref}
         className="flex min-h-touch min-w-0 items-center gap-2 rounded-[var(--radius-button)] px-2 hover:bg-surface-muted"
@@ -36,8 +36,7 @@ export function AppHeader({
         <form action={logoutAction}>
           <Button type="submit" variant="ghost">
             <LogOut aria-hidden="true" />
-            <span className="hidden sm:inline">Odhlásit se</span>
-            <span className="sm:hidden">Odhlásit</span>
+            <span className="sr-only sm:not-sr-only">Odhlásit se</span>
           </Button>
         </form>
       </div>

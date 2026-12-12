@@ -5,7 +5,7 @@ export function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "rounded-[var(--radius-card)] border border-primary/20 bg-surface shadow-[0_10px_28px_rgb(74_104_18_/_0.09)] dark:border-border dark:shadow-[0_12px_32px_rgb(0_0_0_/_0.18)]",
+        "rounded-[var(--radius-card)] border border-[var(--glass-border)] bg-[var(--glass)] shadow-[0_14px_34px_-18px_rgb(0_0_0_/_0.5)] backdrop-blur-md",
         className,
       )}
       {...props}
