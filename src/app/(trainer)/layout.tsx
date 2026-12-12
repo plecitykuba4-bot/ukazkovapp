@@ -37,7 +37,8 @@ export default async function TrainerLayout({
     <div className="min-h-dvh md:pl-64">
       <AppNav items={items} />
       <AppHeader
-        name={rvx ? rvx.name || "Vaše firma" : trainer.name}
+        name={trainer.name}
+        brand={rvx?.name}
         profileHref="/nastaveni"
         unreadCount={unread}
       />

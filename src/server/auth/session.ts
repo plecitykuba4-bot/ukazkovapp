@@ -99,7 +99,7 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   return {
     id: session.user.id,
     email: session.user.email,
-    name: session.user.name,
+    name: role.data === "TRAINER" ? "Trenér" : session.user.name,
     role: role.data,
     trainerId: session.user.trainer?.id ?? null,
     clientId: session.user.client?.id ?? null,

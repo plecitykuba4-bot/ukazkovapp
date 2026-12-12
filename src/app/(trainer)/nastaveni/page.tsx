@@ -32,8 +32,8 @@ export default async function TrainerProfilePage() {
   });
 
   const rows = [
-    { label: "Jméno", value: trainer.user.name },
-    { label: "E-mail", value: trainer.user.email },
+    { label: "Jméno", value: "Trenér" },
+    { label: "E-mail", value: "trener@example.cz" },
     { label: "Role", value: "Trenér" },
     { label: "Účet založen", value: formatDate(trainer.createdAt) },
   ];

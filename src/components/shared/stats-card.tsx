@@ -22,14 +22,14 @@ export function StatsCard({
   className?: string;
 }) {
   return (
-    <Card className={cn("relative overflow-hidden p-4 before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-primary", className)}>
+    <Card className={cn("relative overflow-hidden p-3 sm:p-4 before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-primary", className)}>
       <div className="flex items-start justify-between gap-3">
-        <p className="text-base font-medium text-muted-foreground">{label}</p>
-        {icon && <span className="flex size-10 items-center justify-center rounded-full bg-primary/15 text-primary-strong">{icon}</span>}
+        <p className="text-sm font-medium leading-tight text-muted-foreground sm:text-base">{label}</p>
+        {icon && <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 sm:size-10 [&_svg]:size-4 sm:[&_svg]:size-6 text-primary-strong">{icon}</span>}
       </div>
       <p
         className={cn(
-          "tabular mt-2 text-4xl font-bold tracking-tight",
+          "tabular mt-1.5 text-3xl font-bold sm:mt-2 sm:text-4xl tracking-tight",
           tone === "success" && "text-success",
           tone === "danger" && "text-danger",
         )}

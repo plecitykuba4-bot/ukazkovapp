@@ -205,7 +205,7 @@ async function main() {
     data: {
       email: "trainer@example.com",
       passwordHash,
-      name: "Milan Eliášek",
+      name: "Trenér",
       role: "TRAINER",
     },
   });

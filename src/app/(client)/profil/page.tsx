@@ -20,7 +20,7 @@ export default async function ProfilePage() {
   const rows = [
     { label: "Jméno", value: session.name },
     { label: "E-mail", value: session.email },
-    { label: "Trenér", value: client?.trainer.user.name ?? "—" },
+    { label: "Trenér", value: client ? "Trenér" : "—" },
     { label: "Trénuje od", value: client ? formatDate(client.startedAt) : "—" },
   ];
 

@@ -31,7 +31,7 @@ export default async function OverviewPage() {
         <ThemeToggle />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatsCard
           label="Aktivní klienti"
           value={formatNumber(data.activeClients)}
@@ -55,7 +55,7 @@ export default async function OverviewPage() {
         />
       </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid gap-4 lg:grid-cols-2 lg:gap-6">
         <Card>
           <CardHeader>
             <CardTitle>Poslední aktivita</CardTitle>
@@ -67,7 +67,7 @@ export default async function OverviewPage() {
               </p>
             ) : (
               <ul className="divide-y divide-border">
-                {data.recentActivity.map((item) => (
+                {data.recentActivity.slice(0, 3).map((item) => (
                   <li key={item.id} className="py-3">
                     <Link
                       href={`/klienti/${item.clientId}`}
@@ -103,7 +103,7 @@ export default async function OverviewPage() {
               </p>
             ) : (
               <ul className="divide-y divide-border">
-                {data.inactiveClients.map((client) => (
+                {data.inactiveClients.slice(0, 3).map((client) => (
                   <li key={client.id} className="py-3">
                     <Link
                       href={`/klienti/${client.id}`}
