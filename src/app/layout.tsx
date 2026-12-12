@@ -29,7 +29,7 @@ export default async function RootLayout({
       <body>
         {rvx?.color ? <style>{themeCss(rvx.color)}</style> : null}
         <Script id="fitness-theme-init" strategy="beforeInteractive">
-          {`try{if(localStorage.getItem("fitness-theme")==="dark")document.documentElement.classList.add("dark")}catch{}`}
+          {`try{if(localStorage.getItem("fitness-theme")!=="light")document.documentElement.classList.add("dark")}catch{}`}
         </Script>
         {/* Vývojová pomůcka — v produkci se nevykreslí. */}
         <DevSwitcher />

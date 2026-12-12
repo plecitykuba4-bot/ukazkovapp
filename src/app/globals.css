@@ -58,8 +58,8 @@
 .dark {
   color-scheme: dark;
   --background: #090b0b;
-  --surface: #111515;
-  --surface-muted: #171c1c;
+  --surface: #151818;
+  --surface-muted: #1d2222;
   --border: #2b3131;
 
   --foreground: #f5f7f2;
@@ -167,13 +167,17 @@ body {
   font-size: var(--text-base);
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
-  background-image: radial-gradient(circle at 50% -10rem, rgb(174 240 0 / 0.16), transparent 31rem);
+  /* Pozadí: vybraná barva plynule přechází do bílé (světlý) nebo do černé (tmavý režim). */
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--primary) 30%, #ffffff) 0, #ffffff 46rem);
+  background-repeat: no-repeat;
+  background-size: 100% 60rem;
   /* Bezpečná zóna pod spodní navigací na iPhonu s home indikátorem. */
   padding-bottom: env(safe-area-inset-bottom);
 }
 
 .dark body {
-  background-image: radial-gradient(circle at 50% -12rem, rgb(183 255 34 / 0.045), transparent 28rem);
+  background-color: #050606;
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--primary) 46%, #000000) 0, #050606 44rem);
 }
 
 /* Viditelný focus pro ovládání klávesnicí — nikdy neodstraňovat. */
