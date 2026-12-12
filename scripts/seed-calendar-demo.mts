@@ -31,14 +31,14 @@ const trainerId = trainerUser.trainer.id;
 // Skript maže rezervace: smí běžet jen nad ukázkovými účty.
 if (!adminMode && !/@example\.(com|cz)$/.test(trainerUser.email)) throw new Error("Tohle není ukázková databáze.");
 
-if (adminMode) {
-  // Vymyšlení klienti pod adminem. Nikdo se za ně nepřihlásí a trenér je nevidí.
+{
+  // Chybějící vymyšlené klienty založí; nikdo se za ně nepřihlásí.
   const existing = await db.client.findMany({ where: { trainerId }, include: { user: true } });
   for (const [index, name] of DEMO_NAMES.entries()) {
-    if (existing.some((c) => c.user.name === name)) continue;
+    if (existing.some((c) => c.user.name === name && c.status === "ACTIVE")) continue;
     const slug = name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]+/g, ".");
     const user = await db.user.create({
-      data: { email: `demo.${slug}@kalendar-demo.invalid`, name, role: "CLIENT", passwordHash: await bcrypt.hash(randomBytes(24).toString("hex"), 10) },
+      data: { email: `demo.${slug}@${adminMode ? "kalendar-demo.invalid" : "example.com"}`, name, role: "CLIENT", passwordHash: await bcrypt.hash(randomBytes(24).toString("hex"), 10) },
     });
     const client = await db.client.create({ data: { userId: user.id, trainerId, status: "ACTIVE" } });
     await db.trainingPass.create({ data: { clientId: client.id, totalSessions: 10, usedSessions: 2 + (index % 5), purchasedAt: new Date() } });
