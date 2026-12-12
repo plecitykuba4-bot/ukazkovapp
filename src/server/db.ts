@@ -17,7 +17,8 @@ function createClient() {
   }
   const adapter = url.startsWith("file:")
     ? new PrismaBetterSqlite3({ url })
-    : new PrismaPg({ connectionString: url });
+    : // Ukázková databáze má málo spojení: každá instance si bere nejvýš dvě a nečinná hned pouští.
+      new PrismaPg({ connectionString: url, max: 2, idleTimeoutMillis: 5000, connectionTimeoutMillis: 10000 });
 
   return new PrismaClient({
     adapter,
