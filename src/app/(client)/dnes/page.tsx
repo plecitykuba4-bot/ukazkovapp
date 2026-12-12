@@ -82,7 +82,7 @@ export default async function TodayPage() {
         „Malé kroky každý den vedou k velkým výsledkům.“
       </p>
 
-      {nextBooking !== undefined && <Link href="/terminy" className="mb-7 flex items-center gap-3 rounded-[var(--radius-card)] border-t-[3px] border-primary bg-foreground p-4 text-background">
+      {nextBooking !== undefined && <Link href="/terminy" className="mb-7 flex items-center gap-3 rounded-[var(--radius-card)] border-t-[3px] border-primary intro-soft p-4">
         <CalendarDays aria-hidden="true" className="size-6 shrink-0 text-primary" />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-bold opacity-65">

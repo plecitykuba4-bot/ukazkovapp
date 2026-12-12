@@ -48,7 +48,7 @@ export default async function OverviewPage() {
         ) : (
           <ul className="flex gap-2 overflow-x-auto p-3">
             {todayBookings.map((b) => (
-              <li key={b.id} className={`min-w-28 rounded-[12px] p-3 ${b.pending ? "border-2 border-warning/70! bg-warning/10" : "bg-foreground text-background"}`}>
+              <li key={b.id} className={`min-w-28 rounded-[12px] p-3 ${b.pending ? "border-2 border-warning/70! bg-warning/10" : "intro-soft"}`}>
                 <p className="flex items-center gap-1.5 text-lg font-extrabold tabular-nums">
                   {b.time}
                   {b.recurring && <Repeat aria-label="pravidelně" className="size-3.5 text-primary" />}

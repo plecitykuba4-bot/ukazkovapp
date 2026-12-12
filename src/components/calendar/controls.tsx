@@ -63,7 +63,7 @@ export function Chip({ active, onClick, children, className }: { active?: boolea
       onClick={onClick}
       className={cn(
         "min-h-10 rounded-[var(--radius-button)] border px-3 text-sm font-bold transition-colors",
-        active ? "border-primary! bg-foreground text-background" : "border-border bg-surface hover:border-primary/60!",
+        active ? "border-foreground! bg-foreground text-background" : "border-border bg-surface hover:border-primary/60!",
         className,
       )}
     >

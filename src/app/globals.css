@@ -269,9 +269,6 @@ body[data-nav-pending]::before {
   @keyframes nav-pending-static { to { opacity: 1; } }
 }
 
-/* Ukázka: obsazené a vybrané plochy nejsou černé, ale v jemném odstínu barvy aplikace. */
-.bg-foreground { background-color: color-mix(in srgb, var(--primary) 38%, var(--surface)); color: var(--foreground); }
-.bg-foreground [class*="text-background"] { color: color-mix(in srgb, var(--foreground) 75%, transparent); }
-.bg-foreground .text-background { color: var(--foreground); }
-.bg-foreground .text-primary { color: var(--primary-strong); }
-.bg-foreground .bg-primary { background-color: var(--primary-strong); }
+/* Úvodní obrazovky: tréninky ne černě, ale jemně v barvě aplikace. Kalendář zůstává tmavý. */
+.intro-soft { background-color: color-mix(in srgb, var(--primary) 38%, var(--surface)); color: var(--foreground); }
+.intro-soft .text-primary { color: var(--primary-strong); }
