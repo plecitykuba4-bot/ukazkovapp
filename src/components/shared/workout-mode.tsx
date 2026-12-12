@@ -4,10 +4,14 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
+  CheckCircle2,
   CircleAlert,
+  Flame,
+  History,
   ImageIcon,
   Plus,
   Trash2,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -20,6 +24,7 @@ import {
   deleteLoggedSetAction,
   editSetValueAction,
   finishWorkoutAction,
+  completeWarmupAction,
   logSetAction,
   removeExerciseFromWorkoutAction,
   removeSetFromWorkoutExerciseAction,
@@ -27,6 +32,8 @@ import {
 import { cn } from "@/lib/utils";
 import { formatDuration, formatWeight } from "@/lib/format";
 import { RelativeDay } from "@/components/shared/relative-day";
+import { ExerciseImageUpload } from "@/app/(trainer)/treninky/[id]/exercise-image-upload";
+import { ExerciseClientNote } from "@/components/shared/exercise-client-note";
 
 export type TargetView = {
   setNumber: number;
@@ -50,6 +57,13 @@ export type WorkoutExerciseView = {
   /** Jednotlivé série z posledního dokončeného tréninku tohoto cviku. */
   lastSets: { setNumber: number; weightKg: number; reps: number }[];
   lastPerformance: { weightKg: number; reps: number; date: string } | null;
+  /** Šest posledních dokončených odcvičení tohoto cviku. */
+  history: {
+    workoutId: string;
+    workoutName: string;
+    startedAt: string;
+    sets: { setNumber: number; weightKg: number; reps: number }[];
+  }[];
 };
 
 export type AvailableExercise = { id: string; name: string; category: string; trackingType: string };
@@ -58,6 +72,8 @@ type Props = {
   workoutId: string;
   workoutName: string;
   startedAt: string;
+  warmupInstructions: string | null;
+  warmupCompleted: boolean;
   exercises: WorkoutExerciseView[];
   availableExercises: AvailableExercise[];
 };
@@ -74,11 +90,12 @@ export function WorkoutMode({
   workoutId,
   workoutName,
   startedAt,
+  warmupInstructions,
+  warmupCompleted,
   exercises,
   availableExercises,
 }: Props) {
   const router = useRouter();
-  const elapsed = useElapsedSeconds(startedAt);
 
   // Klíč řádku je kombinace cviku a čísla série — stejné číslo série
   // existuje nezávisle u každého cviku.
@@ -96,8 +113,14 @@ export function WorkoutMode({
   } | null>(null);
   const [restOverrides, setRestOverrides] = useState<Record<string, number>>({});
   const [openPhoto, setOpenPhoto] = useState<Set<string>>(new Set());
+  const [warmupDone, setWarmupDone] = useState(warmupCompleted);
+  const [historyExerciseId, setHistoryExerciseId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // Ukládání jednotlivých sérií běží zvlášť a NIC neblokuje: hodnota se
+  // ukáže hned a server zvládne i opakované odeslání (clientKey). Dřív
+  // se při slabém signálu ve fitku na 2–3 s zamkl celý trénink.
+  const [, startSetTransition] = useTransition();
 
   const totalSets = exercises.reduce((total, exercise) => total + exercise.targets.length, 0);
   const completedSets = exercises.reduce(
@@ -107,6 +130,9 @@ export function WorkoutMode({
     0,
   );
   const exerciseProgress = totalSets === 0 ? 0 : (completedSets / totalSets) * 100;
+  const historyExercise = historyExerciseId
+    ? exercises.find((exercise) => exercise.id === historyExerciseId) ?? null
+    : null;
 
   const getValue = (exercise: WorkoutExerciseView, setNumber: number): RowValue => {
     const k = key(exercise.id, setNumber);
@@ -130,7 +156,7 @@ export function WorkoutMode({
 
     setDoneKeys((prev) => new Set(prev).add(k));
 
-    startTransition(async () => {
+    startSetTransition(async () => {
       const result = await logSetAction({
         workoutExerciseId: exercise.id,
         setNumber: target.setNumber,
@@ -172,7 +198,7 @@ export function WorkoutMode({
       return next;
     });
 
-    startTransition(async () => {
+    startSetTransition(async () => {
       const result = await deleteLoggedSetAction(exercise.id, setNumber);
       if (!result.ok) {
         setError(result.error);
@@ -191,7 +217,7 @@ export function WorkoutMode({
     const previous = overrides[k];
     setOverrides((prev) => ({ ...prev, [k]: value }));
 
-    startTransition(async () => {
+    startSetTransition(async () => {
       const result = await editSetValueAction({
         workoutExerciseId: exercise.id,
         setNumber,
@@ -262,6 +288,19 @@ export function WorkoutMode({
     });
   };
 
+  const toggleWarmup = () => {
+    const next = !warmupDone;
+    setWarmupDone(next);
+    setError(null);
+    startTransition(async () => {
+      const result = await completeWarmupAction(workoutId, next);
+      if (!result.ok) {
+        setWarmupDone(!next);
+        setError(result.error);
+      }
+    });
+  };
+
   return (
     <div className="-mx-2 w-[calc(100%+1rem)] max-w-none pb-[calc(8rem+env(safe-area-inset-bottom))] md:mx-auto md:w-full md:max-w-xl md:pb-0">
       {/* Časovač a tlačítko ukončení zůstávají viditelné po celý trénink. */}
@@ -271,7 +310,7 @@ export function WorkoutMode({
             {workoutName}
           </p>
           <p className="tabular shrink-0 text-3xl font-bold" aria-label="Délka tréninku">
-            {formatDuration(elapsed)}
+            <ElapsedClock startedAt={startedAt} />
           </p>
         </div>
         <div className="mt-1 flex items-center justify-between gap-3">
@@ -307,6 +346,36 @@ export function WorkoutMode({
         </p>
       )}
 
+      {warmupInstructions && (
+        <Card
+          className={cn(
+            "mb-5 border-2 p-4 transition-colors",
+            warmupDone ? "border-primary/60 bg-primary/15" : "border-primary/25 bg-primary/[0.06]",
+          )}
+        >
+          <div className="flex items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+              <Flame aria-hidden="true" className="size-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-xl font-bold">Rozcvička</h2>
+              <p className="mt-1 whitespace-pre-wrap text-base">{warmupInstructions}</p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant={warmupDone ? "secondary" : "success"}
+            block
+            className="mt-4"
+            onClick={toggleWarmup}
+            disabled={pending}
+          >
+            <CheckCircle2 aria-hidden="true" />
+            {warmupDone ? "Rozcvička hotová — zrušit" : "Rozcvičku jsem dokončil"}
+          </Button>
+        </Card>
+      )}
+
       {exercises.length > 0 ? (
         <div className="flex flex-col gap-7">
           {exercises.map((activeExercise) => (
@@ -314,7 +383,15 @@ export function WorkoutMode({
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <h2 className="text-xl font-bold tracking-tight text-primary-strong">
-                    {activeExercise.name}
+                    <button
+                      type="button"
+                      className="flex min-h-touch items-center gap-2 rounded-[var(--radius-button)] text-left underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={() => setHistoryExerciseId(activeExercise.id)}
+                      aria-label={`Zobrazit historii výkonů: ${activeExercise.name}`}
+                    >
+                      <span>{activeExercise.name}</span>
+                      <History aria-hidden="true" className="size-4 shrink-0" />
+                    </button>
                   </h2>
 
                   {activeExercise.note && (
@@ -407,6 +484,13 @@ export function WorkoutMode({
               })()}
 
               {/* Hlavička tabulky — jednou na cvik. */}
+              <details className="mt-3 rounded-lg border border-border p-3" key={activeExercise.id}>
+                <summary className="cursor-pointer font-semibold">Přidat fotku nebo poznámku</summary>
+                <div className="pl-6">
+                  <ExerciseImageUpload exerciseId={activeExercise.exerciseId} workoutId={workoutId} media={activeExercise.media} />
+                </div>
+                <ExerciseClientNote exerciseId={activeExercise.id} />
+              </details>
               <div className="mt-3 grid grid-cols-[3.4rem_minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-1 px-1 text-xs font-semibold text-muted-foreground">
                 <span>Série</span>
                 <span>Minule</span>
@@ -492,8 +576,100 @@ export function WorkoutMode({
         <Check aria-hidden="true" />
         {pending ? "Ukončuji…" : "Ukončit trénink"}
       </Button>
+      <p className="mt-2 text-sm text-muted-foreground">Ukončením se všechny zbývající série uloží jako hotové s nastavenými váhami a opakováními. Série, které jste necvičili, před ukončením odeberte.</p>
+
+      {historyExercise && (
+        <ExerciseHistorySheet
+          exercise={historyExercise}
+          onClose={() => setHistoryExerciseId(null)}
+        />
+      )}
     </div>
   );
+}
+
+function ExerciseHistorySheet({
+  exercise,
+  onClose,
+}: {
+  exercise: WorkoutExerciseView;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-[70] flex items-end bg-black/55 p-0 sm:items-center sm:justify-center sm:p-5"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="exercise-history-title"
+        className="max-h-[82dvh] w-full max-w-xl overflow-hidden rounded-t-[var(--radius-card)] bg-background shadow-2xl sm:rounded-[var(--radius-card)]"
+      >
+        <header className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-muted-foreground">Historie výkonů</p>
+            <h2 id="exercise-history-title" className="truncate text-xl font-bold">
+              {exercise.name}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex size-touch shrink-0 items-center justify-center rounded-[var(--radius-button)] bg-surface-muted text-foreground hover:bg-border"
+            aria-label="Zavřít historii výkonů"
+          >
+            <X aria-hidden="true" className="size-6" />
+          </button>
+        </header>
+
+        <div className="max-h-[calc(82dvh-6.25rem)] overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          {exercise.history.length === 0 ? (
+            <p className="rounded-[var(--radius-button)] bg-surface-muted p-4 text-base text-muted-foreground">
+              Tento cvik zatím nemá žádný dokončený záznam.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {exercise.history.map((workout) => (
+                <article key={workout.workoutId} className="rounded-[var(--radius-button)] border border-border bg-surface p-4">
+                  <h3 className="font-bold">{workout.workoutName}</h3>
+                  <p className="mt-0.5 text-sm font-semibold text-muted-foreground">
+                    {formatHistoryDate(workout.startedAt)}
+                  </p>
+                  <div className="mt-3 grid grid-cols-[2rem_1fr] gap-x-3 gap-y-1 text-base">
+                    <span className="col-span-2 text-sm font-bold uppercase tracking-wide text-muted-foreground">Odcvičené série</span>
+                    {workout.sets.map((set) => (
+                      <div key={set.setNumber} className="contents">
+                        <span className="font-semibold text-muted-foreground">{set.setNumber}.</span>
+                        <span className="tabular font-bold">
+                          {exercise.trackingType === "TIME"
+                            ? `${set.reps} s`
+                            : set.weightKg > 0
+                            ? `${formatWeight(set.weightKg)} × ${set.reps}`
+                            : `${set.reps} opakování`}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function formatHistoryDate(date: string) {
+  return new Intl.DateTimeFormat("cs-CZ", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(date));
 }
 
 /**
@@ -593,13 +769,15 @@ function SetRow({
           )}
         >
           <input
-            type="number"
+            type="text"
             inputMode="numeric"
             step={5}
             min={1}
             max={3600}
             value={repsText}
             disabled={disabled}
+            onFocus={(e) => e.currentTarget.select()}
+            onClick={(e) => e.currentTarget.select()}
             onChange={(e) => setRepsText(e.target.value)}
             onBlur={commitReps}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
@@ -610,12 +788,7 @@ function SetRow({
         </label>
       ) : (
         <>
-          <label
-            className={cn(
-            "flex min-h-8 min-w-0 items-center justify-center rounded-[8px] border-2 bg-surface-muted px-1 focus-within:border-primary",
-              done ? "border-transparent" : "border-transparent",
-            )}
-          >
+          <label className="relative block min-w-0">
             <input
               type="text"
               inputMode="decimal"
@@ -625,28 +798,32 @@ function SetRow({
               value={weightText}
               disabled={disabled}
               onChange={(e) => setWeightText(normalizeDecimalInput(e.target.value))}
+              onFocus={(e) => e.currentTarget.select()}
+              onClick={(e) => e.currentTarget.select()}
               onBlur={commitWeight}
               onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
               aria-label={`Série ${setNumber} — váha v kg`}
-              className="tabular min-w-0 flex-1 bg-transparent text-right text-sm font-bold text-foreground focus:outline-none"
+              className="tabular min-h-11 w-full min-w-0 rounded-[8px] border-2 border-transparent bg-surface-muted pl-1 pr-6 text-center text-sm font-bold text-foreground focus:border-primary focus:outline-none"
             />
-            <span aria-hidden="true" className="ml-0.5 shrink-0 text-sm font-bold text-foreground">kg</span>
+            <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-1.5 flex items-center text-xs font-bold text-muted-foreground">kg</span>
           </label>
 
           <input
-            type="number"
+            type="text"
             inputMode="numeric"
             step={1}
             min={0}
             max={100}
             value={repsText}
             disabled={disabled}
+            onFocus={(e) => e.currentTarget.select()}
+            onClick={(e) => e.currentTarget.select()}
             onChange={(e) => setRepsText(e.target.value)}
             onBlur={commitReps}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
             aria-label={`Série ${setNumber} — počet opakování`}
             className={cn(
-              "tabular min-h-8 w-full rounded-[8px] border-2 px-1 text-center text-sm font-bold focus:border-primary focus:outline-none",
+              "tabular min-h-11 w-full rounded-[8px] border-2 px-1 text-center text-sm font-bold focus:border-primary focus:outline-none",
               done ? "border-transparent bg-surface-muted" : "border-transparent bg-surface-muted",
             )}
           />
@@ -766,4 +943,14 @@ function mediaSrc(media: { id: string; storageKey: string }) {
   return media.storageKey.startsWith("/uploads/")
     ? `/api/exercise-media/${media.id}`
     : media.storageKey;
+}
+
+/**
+ * Stopky tréninku ve vlastní komponentě: tikají každou sekundu, a kdyby
+ * stav držel celý WorkoutMode, překreslil by se s nimi každou sekundu celý
+ * trénink (všechny cviky, série a fotky). Na telefonu to sekalo psaní.
+ */
+function ElapsedClock({ startedAt }: { startedAt: Date | string }) {
+  const elapsed = useElapsedSeconds(startedAt);
+  return <>{formatDuration(elapsed)}</>;
 }

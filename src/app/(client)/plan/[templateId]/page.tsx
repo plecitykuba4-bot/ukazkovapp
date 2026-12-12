@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Clock, Timer } from "lucide-react";
 import { requireClient } from "@/server/auth/guards";
@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StartWorkoutButton } from "@/app/(client)/dnes/start-workout-button";
 import { formatWeight, pluralWithCount } from "@/lib/format";
+import { resolveTrackingType } from "@/lib/enums";
 
 export const metadata = { title: "Trénink — Fitness trenér" };
 
@@ -100,7 +101,7 @@ export default async function PlanTemplatePage({
                               Série {set.setNumber}
                             </span>
                             <span className="tabular text-lg font-bold">
-                              {item.exercise.trackingType === "TIME"
+                              {resolveTrackingType(item.trackingType, item.exercise.trackingType) === "TIME"
                                 ? `${set.reps} s`
                                 : set.targetWeight
                                 ? `${set.reps} × ${formatWeight(set.targetWeight)}`
@@ -117,7 +118,7 @@ export default async function PlanTemplatePage({
 
                       {last && (
                         <p className="tabular mt-1 text-base text-muted-foreground">
-                          {item.exercise.trackingType === "TIME"
+                          {resolveTrackingType(item.trackingType, item.exercise.trackingType) === "TIME"
                             ? `Minule: ${last.reps} s`
                             : last.weightKg > 0
                             ? `Minule: ${formatWeight(last.weightKg)} × ${last.reps}`

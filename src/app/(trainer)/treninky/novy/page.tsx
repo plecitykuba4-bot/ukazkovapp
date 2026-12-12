@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { ArrowLeft } from "lucide-react";
 import { requireTrainer } from "@/server/auth/guards";
 import { db } from "@/server/db";

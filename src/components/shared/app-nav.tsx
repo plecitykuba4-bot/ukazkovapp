@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
@@ -13,7 +13,8 @@ export type NavItem = {
 /**
  * Spodní navigace na mobilu, boční na desktopu.
  * Každá položka má ikonu I text — samotná ikona je pro část uživatelů
- * nečitelná. Dotykový cíl nikdy pod 56px.
+ * nečitelná. Na mobilu má každá položka velký dotykový cíl, aby se
+ * pohodlně trefila i v samostatně spuštěné PWA na iPhonu.
  */
 export function AppNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
@@ -45,7 +46,7 @@ export function AppNav({ items }: { items: NavItem[] }) {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-center text-[11px] font-semibold leading-none transition-colors",
+                  "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-full px-0 py-1.5 text-center text-[11px] font-semibold leading-none transition-colors",
                   "md:min-h-touch md:flex-row md:justify-start md:gap-3 md:rounded-[var(--radius-button)] md:px-4 md:text-base",
                   active
                     ? "bg-primary text-primary-foreground md:bg-primary/15 md:text-primary-strong"

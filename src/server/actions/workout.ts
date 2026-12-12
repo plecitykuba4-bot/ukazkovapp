@@ -3,8 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/server/db";
+import { resolveTrackingType } from "@/lib/enums";
 import { requireClient } from "@/server/auth/guards";
-import { setVolume } from "@/services/progress";
+import { completeWorkout } from "@/server/complete-workout";
+import { syncWorkoutExerciseToPlan } from "@/server/workout-plan-sync";
+
+function revalidateClientPlan(templateId: string | null) {
+  if (!templateId) return;
+  revalidatePath(`/treninky/${templateId}`);
+  revalidatePath(`/plan/${templateId}`);
+  revalidatePath("/dnes");
+}
 
 /**
  * Akce workout módu.
@@ -32,7 +41,10 @@ export async function startWorkoutAction(
       include: {
         exercises: {
           orderBy: { sortOrder: "asc" },
-          include: { sets: { orderBy: { setNumber: "asc" } } },
+          include: {
+            sets: { orderBy: { setNumber: "asc" } },
+            exercise: { select: { trackingType: true } },
+          },
         },
       },
     });
@@ -54,6 +66,9 @@ export async function startWorkoutAction(
         name: template.name,
         status: "IN_PROGRESS",
         startedAt: new Date(),
+        // Rozcvička je snapshot plánu: trenérova pozdější úprava nezmění
+        // trénink, který už klient otevřel.
+        warmupInstructions: template.warmupInstructions,
         exercises: {
           create: template.exercises.map((item) => ({
             exerciseId: item.exerciseId,
@@ -61,6 +76,7 @@ export async function startWorkoutAction(
             restSeconds: item.restSeconds,
             tempo: item.tempo,
             note: item.note,
+            trackingType: resolveTrackingType(item.trackingType, item.exercise.trackingType),
             // Snapshot předpisu — pozdější úprava šablony trenérem už
             // nezmění trénink, který klient právě cvičí.
             targets: {
@@ -79,6 +95,38 @@ export async function startWorkoutAction(
     return { ok: true, data: { workoutId: workout.id } };
   } catch (error) {
     console.error("startWorkoutAction", error);
+    return { ok: false, error: GENERIC_ERROR };
+  }
+}
+
+/** Označí rozcvičku v právě otevřeném tréninku jako hotovou / nehotovou. */
+export async function completeWarmupAction(
+  workoutId: string,
+  completed: boolean,
+): Promise<ActionResult> {
+  try {
+    const client = await requireClient();
+    const workout = await db.workout.findFirst({
+      where: {
+        id: workoutId,
+        clientId: client.clientId,
+        status: "IN_PROGRESS",
+        warmupInstructions: { not: null },
+      },
+      select: { id: true },
+    });
+
+    if (!workout) {
+      return { ok: false, error: "Rozcvičku u tohoto tréninku nelze upravit." };
+    }
+
+    await db.workout.update({
+      where: { id: workout.id },
+      data: { warmupCompletedAt: completed ? new Date() : null },
+    });
+    return { ok: true, data: undefined };
+  } catch (error) {
+    console.error("completeWarmupAction", error);
     return { ok: false, error: GENERIC_ERROR };
   }
 }
@@ -122,7 +170,8 @@ export async function logSetAction(
       return { ok: false, error: "Tento trénink už není otevřený." };
     }
 
-    const set = await db.workoutSet.upsert({
+    const { set, templateId } = await db.$transaction(async (tx) => {
+    const set = await tx.workoutSet.upsert({
       where: {
         workoutExerciseId_clientKey: {
           workoutExerciseId: workoutExercise.id,
@@ -141,6 +190,15 @@ export async function logSetAction(
         reps: parsed.data.reps,
       },
     });
+
+    await tx.workoutExerciseTarget.updateMany({
+      where: { workoutExerciseId: workoutExercise.id, setNumber: parsed.data.setNumber },
+      data: { reps: parsed.data.reps, targetWeight: parsed.data.weightKg },
+    });
+    const templateId = await syncWorkoutExerciseToPlan(tx, workoutExercise.id, client.clientId);
+    return { set, templateId };
+    });
+    revalidateClientPlan(templateId);
 
     await updatePersonalRecord(
       client.clientId,
@@ -163,65 +221,8 @@ export async function finishWorkoutAction(
   try {
     const client = await requireClient();
 
-    const workout = await db.workout.findFirst({
-      where: { id: workoutId, clientId: client.clientId },
-      include: {
-        exercises: {
-          include: {
-            sets: true,
-            exercise: { select: { trackingType: true } },
-          },
-        },
-      },
-    });
-
-    if (!workout) return { ok: false, error: "Trénink nebyl nalezen." };
-    if (workout.status === "COMPLETED") {
-      return { ok: true, data: { workoutId: workout.id } };
-    }
-
-    const sets = workout.exercises.flatMap((e) => e.sets);
-    const completedAt = new Date();
-
-    await db.workout.update({
-      where: { id: workout.id },
-      data: {
-        status: "COMPLETED",
-        completedAt,
-        durationSec: Math.round(
-          (completedAt.getTime() - workout.startedAt.getTime()) / 1000,
-        ),
-        totalSets: sets.length,
-        totalReps: workout.exercises.reduce(
-          (sum, item) =>
-            sum +
-            (item.exercise.trackingType === "TIME"
-              ? 0
-              : item.sets.reduce((setSum, set) => setSum + set.reps, 0)),
-          0,
-        ),
-        totalVolumeKg:
-          Math.round(sets.reduce((sum, s) => sum + setVolume(s), 0) * 10) / 10,
-      },
-    });
-
-    // Trenér se má o dokončeném tréninku dozvědět.
-    const trainerUser = await db.client.findUnique({
-      where: { id: client.clientId },
-      select: { trainer: { select: { userId: true } } },
-    });
-
-    if (trainerUser) {
-      await db.notification.create({
-        data: {
-          userId: trainerUser.trainer.userId,
-          type: "WORKOUT_COMPLETED",
-          title: "Dokončený trénink",
-          body: `${client.name} dokončil trénink ${workout.name}.`,
-          linkHref: `/klienti/${client.clientId}`,
-        },
-      });
-    }
+    const completedId = await db.$transaction((tx) => completeWorkout(tx, workoutId, client.clientId, client.name));
+    if (!completedId) return { ok: false, error: "Trénink nebyl nalezen nebo už není otevřený." };
 
     revalidatePath("/dnes");
     revalidatePath("/historie");
@@ -235,7 +236,9 @@ export async function finishWorkoutAction(
     revalidatePath(`/klienti/${client.clientId}`);
     revalidatePath("/analytika");
     revalidatePath(`/analytika/${client.clientId}`);
-    return { ok: true, data: { workoutId: workout.id } };
+    revalidatePath(`/trenink/${completedId}/souhrn`);
+    revalidatePath("/trenink/historie");
+    return { ok: true, data: { workoutId: completedId } };
   } catch (error) {
     console.error("finishWorkoutAction", error);
     return { ok: false, error: GENERIC_ERROR };
@@ -315,17 +318,20 @@ export async function editSetValueAction(
       where: { workoutExerciseId_setNumber: { workoutExerciseId, setNumber } },
     });
 
+    const templateId = await db.$transaction(async (tx) => {
     if (loggedSet) {
-      await db.workoutSet.update({
+      await tx.workoutSet.update({
         where: { id: loggedSet.id },
         data: { reps, weightKg },
       });
-    } else {
-      await db.workoutExerciseTarget.updateMany({
-        where: { workoutExerciseId, setNumber },
-        data: { reps, targetWeight: weightKg > 0 ? weightKg : null },
-      });
     }
+      await tx.workoutExerciseTarget.updateMany({
+        where: { workoutExerciseId, setNumber },
+        data: { reps, targetWeight: weightKg },
+      });
+    return syncWorkoutExerciseToPlan(tx, workoutExerciseId, client.clientId);
+    });
+    revalidateClientPlan(templateId);
 
     return { ok: true, data: undefined };
   } catch (error) {
@@ -354,7 +360,8 @@ export async function addSetToWorkoutExerciseAction(
 
     const last = workoutExercise.targets[0];
 
-    await db.workoutExerciseTarget.create({
+    const templateId = await db.$transaction(async (tx) => {
+    await tx.workoutExerciseTarget.create({
       data: {
         workoutExerciseId,
         setNumber: (last?.setNumber ?? 0) + 1,
@@ -363,6 +370,9 @@ export async function addSetToWorkoutExerciseAction(
       },
     });
 
+    return syncWorkoutExerciseToPlan(tx, workoutExerciseId, client.clientId);
+    });
+    revalidateClientPlan(templateId);
     return { ok: true, data: undefined };
   } catch (error) {
     console.error("addSetToWorkoutExerciseAction", error);
@@ -400,12 +410,14 @@ export async function removeSetFromWorkoutExerciseAction(
       };
     }
 
-    await db.$transaction([
-      db.workoutExerciseTarget.deleteMany({
+    const templateId = await db.$transaction(async (tx) => {
+      await tx.workoutExerciseTarget.deleteMany({
         where: { workoutExerciseId, setNumber },
-      }),
-      db.workoutSet.deleteMany({ where: { workoutExerciseId, setNumber } }),
-    ]);
+      });
+      await tx.workoutSet.deleteMany({ where: { workoutExerciseId, setNumber } });
+      return syncWorkoutExerciseToPlan(tx, workoutExerciseId, client.clientId);
+    });
+    revalidateClientPlan(templateId);
 
     return { ok: true, data: undefined };
   } catch (error) {
@@ -445,17 +457,31 @@ export async function addExerciseToWorkoutAction(
 
     const nextOrder = (workout.exercises[0]?.sortOrder ?? -1) + 1;
 
+    // Má-li klient tento cvik v některém svém plánu, převezme jeho typ
+    // měření. Jinak platí výchozí hodnota z knihovny cviků.
+    const planItem = await db.workoutTemplateExercise.findFirst({
+      where: {
+        exerciseId: exercise.id,
+        template: { clientId: client.clientId },
+        trackingType: { not: null },
+      },
+      orderBy: { template: { updatedAt: "desc" } },
+      select: { trackingType: true },
+    });
+    const trackingType = resolveTrackingType(planItem?.trackingType, exercise.trackingType);
+
     await db.workoutExercise.create({
       data: {
         workoutId,
         exerciseId: exercise.id,
         sortOrder: nextOrder,
         restSeconds: 90,
+        trackingType,
         targets: {
           create: [
             {
               setNumber: 1,
-              reps: exercise.trackingType === "TIME" ? 60 : 10,
+              reps: trackingType === "TIME" ? 60 : 10,
               targetWeight: null,
             },
           ],

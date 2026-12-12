@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarDays, Clock, Dumbbell } from "lucide-react";
 import { requireOwnedClient } from "@/server/auth/guards";
@@ -6,6 +6,7 @@ import { db } from "@/server/db";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate, formatDurationHuman, formatWeight } from "@/lib/format";
+import { resolveTrackingType } from "@/lib/enums";
 
 export const metadata = { title: "Historie tréninku — Fitness trenér" };
 
@@ -25,6 +26,7 @@ export default async function TrainerWorkoutHistoryPage({
           exercise: { select: { name: true, trackingType: true } },
           sets: { orderBy: { setNumber: "asc" } },
           targets: { orderBy: { setNumber: "asc" } },
+          notes: { orderBy: { createdAt: "asc" }, include: { author: { select: { name: true } } } },
         },
       },
     },
@@ -59,14 +61,15 @@ export default async function TrainerWorkoutHistoryPage({
             <CardContent>
               {item.sets.length === 0 ? <p className="text-base text-muted-foreground">Cvik nebyl dokončen.</p> : (
                 <div className="overflow-hidden rounded-[var(--radius-button)] border border-border">
-                  <div className={`grid ${item.exercise.trackingType === "TIME" ? "grid-cols-[1fr_2.2fr]" : "grid-cols-[1fr_1.2fr_1fr]"} bg-surface-muted px-3 py-2 text-sm font-semibold text-muted-foreground`}><span>Série</span>{item.exercise.trackingType === "TIME" ? <span>Čas</span> : <><span>Váha</span><span>Opakování</span></>}</div>
+                  <div className={`grid ${resolveTrackingType(item.trackingType, item.exercise.trackingType) === "TIME" ? "grid-cols-[1fr_2.2fr]" : "grid-cols-[1fr_1.2fr_1fr]"} bg-surface-muted px-3 py-2 text-sm font-semibold text-muted-foreground`}><span>Série</span>{resolveTrackingType(item.trackingType, item.exercise.trackingType) === "TIME" ? <span>Čas</span> : <><span>Váha</span><span>Opakování</span></>}</div>
                   {item.sets.map((set) => {
                     const target = item.targets.find((entry) => entry.setNumber === set.setNumber);
-                    return <div key={set.id} className={`grid min-h-touch ${item.exercise.trackingType === "TIME" ? "grid-cols-[1fr_2.2fr]" : "grid-cols-[1fr_1.2fr_1fr]"} items-center border-t border-border px-3 text-base`}><span>{set.setNumber}.</span>{item.exercise.trackingType === "TIME" ? <span className="tabular font-bold">{set.reps} s{target && target.reps !== set.reps ? <small className="ml-1 text-muted-foreground">(plán {target.reps} s)</small> : null}</span> : <><span className="tabular font-bold">{set.weightKg > 0 ? formatWeight(set.weightKg) : "Vlastní váha"}</span><span className="tabular">{set.reps}×{target && target.reps !== set.reps ? <small className="ml-1 text-muted-foreground">(plán {target.reps})</small> : null}</span></>}</div>;
+                    return <div key={set.id} className={`grid min-h-touch ${resolveTrackingType(item.trackingType, item.exercise.trackingType) === "TIME" ? "grid-cols-[1fr_2.2fr]" : "grid-cols-[1fr_1.2fr_1fr]"} items-center border-t border-border px-3 text-base`}><span>{set.setNumber}.</span>{resolveTrackingType(item.trackingType, item.exercise.trackingType) === "TIME" ? <span className="tabular font-bold">{set.reps} s{target && target.reps !== set.reps ? <small className="ml-1 text-muted-foreground">(plán {target.reps} s)</small> : null}</span> : <><span className="tabular font-bold">{set.weightKg > 0 ? formatWeight(set.weightKg) : "Vlastní váha"}</span><span className="tabular">{set.reps}×{target && target.reps !== set.reps ? <small className="ml-1 text-muted-foreground">(plán {target.reps})</small> : null}</span></>}</div>;
                   })}
                 </div>
               )}
               {item.note && <p className="mt-3 rounded-lg bg-surface-muted px-3 py-2 text-sm"><strong>Poznámka:</strong> {item.note}</p>}
+              {item.notes.map((note) => <p key={note.id} className="mt-3 whitespace-pre-wrap rounded-lg bg-surface-muted px-3 py-2 text-sm"><strong>{note.author.name}:</strong> {note.body}</p>)}
             </CardContent>
           </Card>
         ))}

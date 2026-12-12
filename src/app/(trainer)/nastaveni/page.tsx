@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { LogOut, Users, Dumbbell, ListChecks } from "lucide-react";
 import { requireTrainer } from "@/server/auth/guards";
 import { logoutAction } from "@/server/auth/actions";

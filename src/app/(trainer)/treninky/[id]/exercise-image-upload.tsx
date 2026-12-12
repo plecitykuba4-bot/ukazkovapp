@@ -12,24 +12,26 @@ function mediaSrc(media: Media) {
     : media.storageKey;
 }
 
-export function ExerciseImageUpload({ exerciseId, media }: { exerciseId: string; media: Media[] }) {
+export function ExerciseImageUpload({ exerciseId, templateId, workoutId, media }: { exerciseId: string; templateId?: string; workoutId?: string; media: Media[] }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const [message, setMessage] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [selectedImage, setSelectedImage] = useState<Media | null>(null);
+  const [selectedMedia, setSelectedMedia] = useState<Media | null>(null);
 
   const prepareImage = async (file: File): Promise<File> => {
     if (!file.type.match(/^image\/(jpeg|png|webp)$/)) return file;
     try {
       const bitmap = await createImageBitmap(file);
       const longestSide = Math.max(bitmap.width, bitmap.height);
-      if (longestSide <= 1600 && file.size <= 2 * 1024 * 1024) {
+      if (longestSide <= 1280 && file.size <= 1.2 * 1024 * 1024) {
         bitmap.close();
         return file;
       }
-      const scale = Math.min(1, 1600 / longestSide);
+      // Fotka se zmenší přímo v telefonu. Přes síť pak nejde několik MB a
+      // server ji nemusí znovu náročně převádět.
+      const scale = Math.min(1, 1280 / longestSide);
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
       canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -37,7 +39,7 @@ export function ExerciseImageUpload({ exerciseId, media }: { exerciseId: string;
       if (!context) { bitmap.close(); return file; }
       context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       bitmap.close();
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.72));
       if (!blob || blob.size >= file.size) return file;
       return new File([blob], `${file.name.replace(/\.[^.]+$/, "") || "fotka"}.jpg`, { type: "image/jpeg" });
     } catch { return file; }
@@ -57,6 +59,8 @@ export function ExerciseImageUpload({ exerciseId, media }: { exerciseId: string;
     };
     const data = new FormData();
     data.set("image", file);
+    if (templateId) data.set("templateId", templateId);
+    if (workoutId) data.set("workoutId", workoutId);
     request.send(data);
   });
 
@@ -77,7 +81,7 @@ export function ExerciseImageUpload({ exerciseId, media }: { exerciseId: string;
         setMessage(result.status === 413 ? "Soubor je příliš velký. Fotka může mít 60 MB, video 200 MB." : result.error ?? "Fotku se nepodařilo nahrát.");
         return;
       }
-      setMessage("Soubor je uložený a uvidí ho i klient.");
+      setMessage(workoutId ? "Soubor je uložený a uvidí ho i trenér." : "Soubor je uložený a uvidí ho i klient.");
       router.refresh();
     } catch {
       setMessage("Nahrávání se přerušilo. Zkontrolujte připojení a zkuste to znovu.");
@@ -88,11 +92,11 @@ export function ExerciseImageUpload({ exerciseId, media }: { exerciseId: string;
   };
 
   const remove = async (item: Media) => {
-    if (!confirm("Opravdu smazat tento soubor z galerie?")) return;
+    if (!templateId || !confirm("Opravdu smazat tento soubor z galerie?")) return;
     setDeletingId(item.id);
     setMessage(null);
     try {
-      const response = await fetch(`/api/exercises/${exerciseId}/image?mediaId=${encodeURIComponent(item.id)}`, { method: "DELETE" });
+      const response = await fetch(`/api/exercises/${exerciseId}/image?mediaId=${encodeURIComponent(item.id)}&templateId=${encodeURIComponent(templateId)}`, { method: "DELETE" });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) setMessage(result.error ?? "Soubor se nepodařilo smazat.");
       else router.refresh();
@@ -115,25 +119,38 @@ export function ExerciseImageUpload({ exerciseId, media }: { exerciseId: string;
       {media.length > 0 && <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
         {media.map((item, index) => <li key={item.id} className="relative aspect-square overflow-hidden rounded-lg border border-border bg-surface-muted">
           {item.kind === "IMAGE" ? (
-            <button type="button" onClick={() => setSelectedImage(item)} className="group size-full" aria-label={`Otevřít fotku techniky cviku ${index + 1} přes celou obrazovku`}>
+            <button type="button" onClick={() => setSelectedMedia(item)} className="group size-full" aria-label={`Otevřít fotku techniky cviku ${index + 1} přes celou obrazovku`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={mediaSrc(item)} alt={`Technika cviku ${index + 1}`} className="size-full object-cover" />
               <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/35 group-hover:opacity-100"><ZoomIn aria-hidden="true" className="size-6" /></span>
             </button>
-          ) : <div className="flex size-full flex-col items-center justify-center gap-1 text-muted-foreground"><Video className="size-6" /><span className="text-xs font-semibold">Video</span></div>}
-          <button type="button" onClick={() => remove(item)} disabled={deletingId !== null} aria-label={`Smazat soubor ${index + 1}`} className="absolute right-1 top-1 flex size-7 items-center justify-center rounded-full bg-background/95 text-danger shadow-sm disabled:opacity-60">
+          ) : (
+            <button type="button" onClick={() => setSelectedMedia(item)} className="group flex size-full flex-col items-center justify-center gap-1 text-muted-foreground" aria-label={`Přehrát video techniky cviku ${index + 1}`}>
+              <Video className="size-6 transition-transform group-hover:scale-110" />
+              <span className="text-xs font-semibold">Přehrát video</span>
+            </button>
+          )}
+          {!workoutId && <button type="button" onClick={() => remove(item)} disabled={deletingId !== null} aria-label={`Smazat soubor ${index + 1}`} className="absolute right-1 top-1 flex size-7 items-center justify-center rounded-full bg-background/95 text-danger shadow-sm disabled:opacity-60">
             {deletingId === item.id ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
-          </button>
+          </button>}
         </li>)}
       </ul>}
-      {message && <p className="mt-2 text-sm font-medium text-muted-foreground">{message}</p>}
-      {selectedImage && <div role="dialog" aria-modal="true" aria-label="Náhled fotky cviku" className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" onClick={() => setSelectedImage(null)}>
-        <div className="relative flex max-h-full w-full max-w-4xl flex-col items-end gap-3" onClick={(event) => event.stopPropagation()}>
-          <button type="button" onClick={() => setSelectedImage(null)} className="flex min-h-touch items-center gap-2 rounded-[var(--radius-button)] bg-surface px-4 font-bold text-foreground"><X aria-hidden="true" className="size-5" />Zavřít náhled</button>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={mediaSrc(selectedImage)} alt="Zvětšená fotka techniky cviku" className="max-h-[calc(100dvh-7rem)] w-auto max-w-full rounded-xl object-contain" />
+      {message && <p role="status" className="mt-2 text-sm font-medium text-muted-foreground">{message}</p>}
+      {selectedMedia && (
+        <div role="dialog" aria-modal="true" aria-label={selectedMedia.kind === "VIDEO" ? "Přehrávač videa cviku" : "Náhled fotky cviku"} className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" onClick={() => setSelectedMedia(null)}>
+          <div className="relative flex max-h-full w-full max-w-4xl flex-col items-end gap-3" onClick={(event) => event.stopPropagation()}>
+            <button type="button" onClick={() => setSelectedMedia(null)} className="flex min-h-touch items-center gap-2 rounded-[var(--radius-button)] bg-surface px-4 font-bold text-foreground"><X aria-hidden="true" className="size-5" />Zavřít náhled</button>
+            {selectedMedia.kind === "VIDEO" ? (
+              <video controls autoPlay playsInline className="max-h-[calc(100dvh-7rem)] w-full rounded-xl bg-black" src={mediaSrc(selectedMedia)}>
+                Váš prohlížeč nepodporuje přehrání tohoto videa.
+              </video>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={mediaSrc(selectedMedia)} alt="Zvětšená fotka techniky cviku" className="max-h-[calc(100dvh-7rem)] w-auto max-w-full rounded-xl object-contain" />
+            )}
+          </div>
         </div>
-      </div>}
+      )}
     </div>
   );
 }

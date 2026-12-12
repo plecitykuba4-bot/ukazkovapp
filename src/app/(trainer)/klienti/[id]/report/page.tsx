@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { ArrowLeft } from "lucide-react";
 import { requireOwnedClient } from "@/server/auth/guards";
 import { WeeklyReportView } from "@/components/shared/weekly-report";

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Dumbbell, Trash2 } from "lucide-react";

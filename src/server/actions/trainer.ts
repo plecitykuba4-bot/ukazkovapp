@@ -7,6 +7,7 @@ import { db } from "@/server/db";
 import { requireTrainer } from "@/server/auth/guards";
 import { hashPassword } from "@/server/auth/session";
 import { EXERCISE_CATEGORIES } from "@/lib/enums";
+import { saveTrainingPass } from "@/server/training-pass";
 
 export type FormState = {
   error?: string;
@@ -17,12 +18,12 @@ export async function updateTrainingPassAction(formData: FormData) {
   const trainer = await requireTrainer();
   const clientId = String(formData.get("clientId") ?? "");
   const totalSessions = Number(formData.get("totalSessions") ?? 0);
-  const usedSessions = Number(formData.get("usedSessions") ?? 0);
-  if (!Number.isInteger(totalSessions) || !Number.isInteger(usedSessions) || totalSessions < 0 || usedSessions < 0 || totalSessions > 50) return;
-  const safeUsedSessions = Math.min(usedSessions, totalSessions);
-  const client = await db.client.findFirst({ where: { id: clientId, trainerId: trainer.trainerId }, select: { id: true } });
-  if (!client) return;
-  await db.trainingPass.upsert({ where: { clientId }, create: { clientId, totalSessions, usedSessions: safeUsedSessions }, update: { totalSessions, usedSessions: safeUsedSessions } });
+  const purchasedAtInput = String(formData.get("purchasedAt") ?? "").trim();
+  if (!Number.isInteger(totalSessions) || totalSessions < 0 || totalSessions > 50) return;
+  const purchasedAt = parseLocalDate(purchasedAtInput);
+  if (purchasedAtInput && !purchasedAt) return;
+  const saved = await db.$transaction((tx) => saveTrainingPass(tx, { clientId, trainerId: trainer.trainerId, totalSessions, purchasedAt }));
+  if (!saved) return;
   revalidatePath(`/klienti/${clientId}`);
   revalidatePath("/profil");
   revalidatePath("/karta");
@@ -30,12 +31,38 @@ export async function updateTrainingPassAction(formData: FormData) {
   revalidatePath(`/karty/${clientId}`);
 }
 
+function parseLocalDate(value: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const parsed = new Date(`${value}T12:00:00+02:00`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 export async function setTrainingPassUsageAction(clientId: string, slot: number) {
   const trainer = await requireTrainer();
   const pass = await db.trainingPass.findFirst({ where: { clientId, client: { trainerId: trainer.trainerId } } });
   if (!pass || !Number.isInteger(slot) || slot < 0 || slot >= pass.totalSessions) return;
   const usedSessions = slot < pass.usedSessions ? slot : slot + 1;
-  await db.trainingPass.update({ where: { clientId }, data: { usedSessions } });
+  await db.$transaction(async (tx) => {
+    if (slot < pass.usedSessions) {
+      // Zrušení kolečka ruší i následující vstupy, stejně jako dřívější
+      // chování karty, a odstraní jejich uložená data.
+      await tx.trainingPassUsage.deleteMany({
+        where: { trainingPassId: pass.id, slot: { gte: slot } },
+      });
+    } else {
+      // Běžné použití je postupné. Pokud trenér přeskočí více koleček,
+      // doplníme dnešní datum i chybějícím vstupům, protože byly označeny
+      // stejnou akcí.
+      await tx.trainingPassUsage.createMany({
+        data: Array.from({ length: slot - pass.usedSessions + 1 }, (_, offset) => ({
+          trainingPassId: pass.id,
+          slot: pass.usedSessions + offset,
+          usedAt: new Date(),
+        })),
+      });
+    }
+    await tx.trainingPass.update({ where: { id: pass.id }, data: { usedSessions } });
+  });
   revalidatePath(`/karty/${clientId}`);
   revalidatePath("/karty");
   revalidatePath("/karta");
@@ -335,7 +362,12 @@ export async function updateExerciseAction(
         trackingType: parsed.data.trackingType,
         description: parsed.data.instructions?.slice(0, 120) ?? null,
         media: {
-          deleteMany: {},
+          // Neuklidit fotografie pořízené pro jednotlivé klienty při úpravě
+          // obecné položky knihovny cviků.
+          deleteMany: {
+            clientId: null,
+            NOT: { storageKey: { startsWith: "/uploads/" } },
+          },
           ...(parsed.data.mediaUrl
             ? { create: { kind: parsed.data.mediaKind ?? "IMAGE", storageKey: parsed.data.mediaUrl } }
             : {}),

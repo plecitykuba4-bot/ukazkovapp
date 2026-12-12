@@ -1,4 +1,5 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
+import { ClientPassBar } from "@/components/shared/client-pass-bar";
 import { ArrowLeft, ChevronRight, ClipboardList, FileText, Trophy } from "lucide-react";
 import { requireOwnedClient } from "@/server/auth/guards";
 import { db } from "@/server/db";
@@ -51,6 +52,7 @@ export default async function ClientDetailPage({
 
   return (
     <div className="mx-auto w-full max-w-3xl">
+      <ClientPassBar clientId={client.id} />
       <Button asChild variant="ghost" className="mb-4">
         <Link href="/klienti">
           <ArrowLeft aria-hidden="true" />

@@ -16,21 +16,23 @@ datasource db {
 // ---------------------------------------------------------------- uživatelé
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  name         String
-  role         String // Role: ADMIN | TRAINER | CLIENT
-  avatarKey    String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String
+  name          String
+  role          String // Role: ADMIN | TRAINER | CLIENT
+  avatarKey     String?
+  // Soukromý klíč pro odběr kalendáře v telefonu (.ics).
+  calendarToken String?  @unique
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  trainer       Trainer?
-  client        Client?
-  sessions      Session[]
+  trainer             Trainer?
+  client              Client?
+  sessions            Session[]
   passwordResetTokens PasswordResetToken[]
-  notifications Notification[]
-  authoredNotes Note[]         @relation("NoteAuthor")
+  notifications       Notification[]
+  authoredNotes       Note[]               @relation("NoteAuthor")
 
   @@index([role])
 }
@@ -47,7 +49,9 @@ model Session {
   @@index([expiresAt])
 }
 
-/** Jednorázový, hashovaný token pro bezpečné nastavení nového hesla. */
+/**
+ * Jednorázový, hashovaný token pro bezpečné nastavení nového hesla.
+ */
 model PasswordResetToken {
   id        String   @id @default(cuid())
   userId    String
@@ -72,6 +76,13 @@ model Trainer {
   clients   Client[]
   exercises Exercise[]
   templates WorkoutTemplate[]
+
+  schedule           TrainerSchedule?
+  availabilityRanges AvailabilityRange[]
+  calendarBlocks     CalendarBlock[]
+  bookingSeries      BookingSeries[]
+  bookings           Booking[]
+  waitlistEntries    WaitlistEntry[]
 }
 
 model Client {
@@ -93,6 +104,10 @@ model Client {
   progressMetrics ProgressMetric[]
   notes           Note[]
   trainingPass    TrainingPass?
+  exerciseMedia   ExerciseMedia[]
+  bookingSeries   BookingSeries[]
+  bookings        Booking[]
+  waitlistEntries WaitlistEntry[]
 
   @@index([trainerId])
   @@index([trainerId, status])
@@ -101,14 +116,32 @@ model Client {
 // Ručně spravovaná karta předplacených tréninků. Klient ji pouze čte;
 // počet zakoupených i využitých vstupů mění výhradně trenér.
 model TrainingPass {
-  id            String   @id @default(cuid())
-  clientId      String   @unique
-  totalSessions Int      @default(0)
-  usedSessions  Int      @default(0)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id            String    @id @default(cuid())
+  clientId      String    @unique
+  totalSessions Int       @default(0)
+  usedSessions  Int       @default(0)
+  // Datum posledního nastavení/obnovení počtu zakoupených vstupů.
+  // Nullable kvůli kartám, které existovaly před zavedením této historie.
+  purchasedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  client Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  usage  TrainingPassUsage[]
+}
+
+// Každé odkliknutí vstupu má vlastní datum. Díky tomu trenér ani klient
+// nevidí jen souhrnný počet, ale skutečnou historii využití karty.
+model TrainingPassUsage {
+  id             String   @id @default(cuid())
+  trainingPassId String
+  slot           Int
+  usedAt         DateTime @default(now())
+
+  trainingPass TrainingPass @relation(fields: [trainingPassId], references: [id], onDelete: Cascade)
+
+  @@unique([trainingPassId, slot])
+  @@index([trainingPassId, usedAt])
 }
 
 // ------------------------------------------------------------------- cviky
@@ -140,6 +173,9 @@ model Exercise {
 model ExerciseMedia {
   id         String   @id @default(cuid())
   exerciseId String
+  // Fotka/videa pořízené trenérem jsou soukromé pro konkrétního klienta.
+  // `null` zůstává jen pro obecnou externí techniku z knihovny cviků.
+  clientId   String?
   kind       String // MediaKind: IMAGE | VIDEO
   storageKey String
   posterKey  String?
@@ -147,28 +183,34 @@ model ExerciseMedia {
   createdAt  DateTime @default(now())
 
   exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  client   Client?  @relation(fields: [clientId], references: [id], onDelete: Cascade)
 
   @@index([exerciseId, sortOrder])
+  @@index([clientId, exerciseId, sortOrder])
 }
 
 // -------------------------------------------------------- šablony tréninků
 
 model WorkoutTemplate {
-  id        String @id @default(cuid())
-  trainerId String
+  id                 String   @id @default(cuid())
+  trainerId          String
   // Trénink patří konkrétnímu klientovi — každý má vlastní, nesdílí se.
   // `null` znamená šablonu v knihovně trenéra, ze které lze vytvořit kopii.
-  clientId     String?
-  name         String
-  description  String?
-  estimatedMin Int?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  clientId           String?
+  name               String
+  description        String?
+  estimatedMin       Int?
+  // Volitelný úvod tréninku. Při spuštění se zkopíruje do Workout jako snapshot.
+  warmupInstructions String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
-  trainer   Trainer                   @relation(fields: [trainerId], references: [id], onDelete: Cascade)
-  client    Client?                   @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  exercises WorkoutTemplateExercise[]
-  workouts  Workout[]
+  trainer       Trainer                   @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  client        Client?                   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  exercises     WorkoutTemplateExercise[]
+  workouts      Workout[]
+  bookingSeries BookingSeries[]
+  bookings      Booking[]
 
   // Název musí být jedinečný v rámci jednoho klienta, ne napříč trenérem —
   // dva klienti klidně můžou mít oba svůj "PUSH A".
@@ -178,16 +220,20 @@ model WorkoutTemplate {
 }
 
 model WorkoutTemplateExercise {
-  id          String  @id @default(cuid())
-  templateId  String
-  exerciseId  String
-  sortOrder   Int
-  restSeconds Int     @default(90)
-  tempo       String?
-  note        String?
+  id           String  @id @default(cuid())
+  templateId   String
+  exerciseId   String
+  sortOrder    Int
+  restSeconds  Int     @default(90)
+  tempo        String?
+  note         String?
+  // Jak se výkon měří u tohoto klienta (WEIGHT_REPS | TIME). Patří k plánu,
+  // ne ke cviku v knihovně — změna u jednoho klienta nesmí přepsat ostatní.
+  // `null` = převezme se výchozí hodnota cviku z knihovny.
+  trackingType String?
 
-  template WorkoutTemplate       @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  exercise Exercise              @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  template WorkoutTemplate      @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  exercise Exercise             @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
   // Jednotlivé série. Každá má vlastní opakování i váhu, aby šly předepsat
   // pyramidy (10×50, 8×60, 6×70) — ne jen "4 × 8 na jednu váhu".
   sets     WorkoutTemplateSet[]
@@ -213,19 +259,22 @@ model WorkoutTemplateSet {
 // ------------------------------------------------------ odcvičené tréninky
 
 model Workout {
-  id            String    @id @default(cuid())
-  clientId      String
-  templateId    String?
-  name          String
-  status        String    @default("IN_PROGRESS") // IN_PROGRESS | COMPLETED | ABANDONED
-  startedAt     DateTime  @default(now())
-  completedAt   DateTime?
-  durationSec   Int?
-  totalVolumeKg Float?
-  totalSets     Int       @default(0)
-  totalReps     Int       @default(0)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id                 String    @id @default(cuid())
+  clientId           String
+  templateId         String?
+  name               String
+  status             String    @default("IN_PROGRESS") // IN_PROGRESS | COMPLETED | ABANDONED
+  startedAt          DateTime  @default(now())
+  completedAt        DateTime?
+  durationSec        Int?
+  totalVolumeKg      Float?
+  totalSets          Int       @default(0)
+  totalReps          Int       @default(0)
+  // Snapshot rozcvičky z plánu a stav splnění v konkrétním odcvičení.
+  warmupInstructions String?
+  warmupCompletedAt  DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   client    Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
   template  WorkoutTemplate?  @relation(fields: [templateId], references: [id], onDelete: SetNull)
@@ -237,16 +286,18 @@ model Workout {
 }
 
 model WorkoutExercise {
-  id          String  @id @default(cuid())
-  workoutId   String
-  exerciseId  String
-  sortOrder   Int
-  restSeconds Int     @default(90)
-  tempo       String?
-  note        String?
+  id           String  @id @default(cuid())
+  workoutId    String
+  exerciseId   String
+  sortOrder    Int
+  restSeconds  Int     @default(90)
+  tempo        String?
+  note         String?
+  // Snapshot typu měření z plánu v okamžiku startu tréninku.
+  trackingType String?
 
-  workout  Workout      @relation(fields: [workoutId], references: [id], onDelete: Cascade)
-  exercise Exercise     @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  workout  Workout                 @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  exercise Exercise                @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
   // Předpis sérií zkopírovaný ze šablony při startu tréninku. Snapshot —
   // pozdější úprava šablony nesmí měnit už rozcvičený trénink.
   targets  WorkoutExerciseTarget[]
@@ -362,4 +413,132 @@ model Notification {
 
   @@index([userId, readAt])
   @@index([userId, createdAt])
+}
+
+// ------------------------------------------------------- rezervační kalendář
+
+// Nastavení kalendáře trenéra. Řádek slouží i jako zámek: každá rezervace
+// nejdřív zvýší `lockVersion`, takže souběžné zápisy na stejného trenéra
+// čekají na sebe a stejnou hodinu nemůžou zabrat dva lidé naráz.
+model TrainerSchedule {
+  id                 String   @id @default(cuid())
+  trainerId          String   @unique
+  slotMinutes        Int      @default(60)
+  capacity           Int      @default(1)
+  bookingLeadHours   Int      @default(12)
+  bookingHorizonDays Int      @default(7)
+  cancelHours        Int      @default(24)
+  requireApproval    Boolean  @default(false)
+  autoDeductPass     Boolean  @default(true)
+  lockVersion        Int      @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  trainer Trainer @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+}
+
+// Pracovní doba: den v týdnu (1 = pondělí … 7 = neděle) a minuty od půlnoci
+// v českém čase. Jeden den může mít víc bloků, např. 7–12 a 15–19.
+model AvailabilityRange {
+  id          String @id @default(cuid())
+  trainerId   String
+  weekday     Int
+  startMinute Int
+  endMinute   Int
+
+  trainer Trainer @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+
+  @@index([trainerId, weekday])
+}
+
+// Jednorázově zabraný čas trenéra — zubař, dovolená, nemoc.
+model CalendarBlock {
+  id        String   @id @default(cuid())
+  trainerId String
+  startsAt  DateTime
+  endsAt    DateTime
+  reason    String?
+  createdAt DateTime @default(now())
+
+  trainer Trainer @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+
+  @@index([trainerId, startsAt])
+}
+
+// Pravidelný termín klienta. Jednotlivé výskyty se ukládají jako Booking
+// (12 týdnů dopředu, průběžně doplňované), aby šlo měnit i jen jeden z nich.
+model BookingSeries {
+  id             String   @id @default(cuid())
+  trainerId      String
+  clientId       String
+  weekday        Int
+  startMinute    Int
+  durationMin    Int
+  intervalWeeks  Int      @default(1)
+  // Datum prvního výskytu (YYYY-MM-DD v českém čase).
+  startDate      String
+  // Poslední možné datum včetně, nebo počet výskytů. Obojí null = bez konce.
+  endDate        String?
+  occurrences    Int?
+  status         String   @default("ACTIVE") // ACTIVE | REQUESTED | ENDED
+  templateId     String?
+  note           String?
+  generatedUntil String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  trainer  Trainer          @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  client   Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  template WorkoutTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  bookings Booking[]
+
+  @@index([trainerId, status])
+  @@index([clientId])
+}
+
+model Booking {
+  id             String    @id @default(cuid())
+  trainerId      String
+  clientId       String
+  seriesId       String?
+  startsAt       DateTime
+  endsAt         DateTime
+  status         String    @default("CONFIRMED") // PENDING | CONFIRMED | CANCELLED | DECLINED
+  // Docházka po skončení: ATTENDED | NO_SHOW | LATE_CANCEL | EXCUSED
+  attendance     String?
+  // Číslo políčka na kartě vstupů, které tahle rezervace spotřebovala.
+  passSlot       Int?
+  templateId     String?
+  note           String?
+  createdBy      String // TRAINER | CLIENT
+  cancelledAt    DateTime?
+  cancelledBy    String? // TRAINER | CLIENT
+  reminderSentAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  trainer  Trainer          @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  client   Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  series   BookingSeries?   @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  template WorkoutTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@unique([seriesId, startsAt])
+  @@index([trainerId, startsAt])
+  @@index([clientId, startsAt])
+}
+
+// Klient čeká na uvolnění plné hodiny.
+model WaitlistEntry {
+  id         String    @id @default(cuid())
+  trainerId  String
+  clientId   String
+  startsAt   DateTime
+  notifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  trainer Trainer @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  client  Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, startsAt])
+  @@index([trainerId, startsAt])
 }

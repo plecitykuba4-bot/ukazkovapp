@@ -155,6 +155,8 @@
 html {
   /* Zabraňuje iOS Safari zvětšit text na šířku po otočení displeje. */
   -webkit-text-size-adjust: 100%;
+  /* Rozvržení aplikace se nesmí po focusem inputu posouvat do stran. */
+  overflow-x: clip;
 }
 
 /*
@@ -167,6 +169,8 @@ html {
 }
 
 body {
+  width: 100%;
+  overflow-x: clip;
   padding-top: var(--app-top-offset);
   background: var(--background);
   color: var(--foreground);
@@ -203,6 +207,20 @@ input[type="number"] {
   appearance: textfield;
 }
 
+/*
+  iOS Safari automaticky přiblíží inputy s písmem menším než 16 px. To pak
+  nechá stránku posunutou a působí jako rozbitý horizontální scroll. Pinch
+  zoom uživateli necháváme dostupný, jen formulářová pole na telefonu musí
+  mít bezpečných 16 px.
+*/
+@media (max-width: 767px) {
+  input:not([type="hidden"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
 /* Tabulární číslice — časovač neposkakuje při změně číslic. */
 .tabular {
   font-variant-numeric: tabular-nums;
@@ -215,4 +233,38 @@ input[type="number"] {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Časy a čísla dnů v kalendáři — vysoké ostré číslice, stejně široké. */
+.font-time {
+  font-family: var(--font-time), ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+/* Proužek načítání po klepnutí na odkaz (LinkPending). Objeví se až po
+   150 ms, aby na rychlé síti neblikal. */
+body[data-nav-pending]::before {
+  content: "";
+  position: fixed;
+  top: var(--app-top-offset);
+  left: 0;
+  z-index: 100;
+  height: 3px;
+  width: 100%;
+  background: var(--color-primary);
+  transform-origin: left;
+  opacity: 0;
+  animation: nav-pending 8s cubic-bezier(0.1, 0.7, 0.2, 1) 150ms forwards;
+}
+
+@keyframes nav-pending {
+  0% { opacity: 1; transform: scaleX(0.05); }
+  100% { opacity: 1; transform: scaleX(0.92); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-nav-pending]::before { animation: nav-pending-static 0s linear 150ms forwards; transform: scaleX(1); }
+  @keyframes nav-pending-static { to { opacity: 1; } }
 }

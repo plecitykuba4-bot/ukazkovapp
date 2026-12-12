@@ -34,6 +34,13 @@ export type NoteScope = z.infer<typeof NoteScopeSchema>;
 export const NotificationTypeSchema = z.enum([
   "WORKOUT_COMPLETED",
   "NOTE_ADDED",
+  // Rezervační kalendář
+  "BOOKING_NEW",
+  "BOOKING_REQUEST",
+  "BOOKING_CHANGED",
+  "BOOKING_CANCELLED",
+  "BOOKING_REMINDER",
+  "SLOT_FREED",
 ]);
 export type NotificationType = z.infer<typeof NotificationTypeSchema>;
 
@@ -63,3 +70,19 @@ export const WORKOUT_STATUS_LABELS: Record<WorkoutStatus, string> = {
   COMPLETED: "Dokončeno",
   ABANDONED: "Nedokončeno",
 };
+
+export const TrackingTypeSchema = z.enum(["WEIGHT_REPS", "TIME"]);
+export type TrackingType = z.infer<typeof TrackingTypeSchema>;
+
+/**
+ * Typ měření cviku pro konkrétního klienta. Nastavení u cviku v plánu
+ * (nebo snapshot v odcvičeném tréninku) má přednost před výchozí hodnotou
+ * z knihovny cviků, která je společná všem klientům trenéra.
+ */
+export function resolveTrackingType(
+  own: string | null | undefined,
+  exerciseDefault: string | null | undefined,
+): TrackingType {
+  const value = own ?? exerciseDefault;
+  return value === "TIME" ? "TIME" : "WEIGHT_REPS";
+}

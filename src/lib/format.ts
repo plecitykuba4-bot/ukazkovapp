@@ -15,6 +15,24 @@ export function formatDate(date: Date | string): string {
   }).format(toDate(date));
 }
 
+/** `30. 8.` — stručné datum pro malé prvky rozhraní, například kartu vstupů. */
+export function formatDateShort(date: Date | string): string {
+  return new Intl.DateTimeFormat(LOCALE, {
+    day: "numeric",
+    month: "numeric",
+  }).format(toDate(date));
+}
+
+/** `2026-09-20` — hodnota pro HTML pole typu date v českém časovém pásmu. */
+export function formatDateInput(date: Date | string): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Prague",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(toDate(date));
+}
+
 /** `30. srpna 2026` */
 export function formatDateLong(date: Date | string): string {
   return new Intl.DateTimeFormat(LOCALE, {

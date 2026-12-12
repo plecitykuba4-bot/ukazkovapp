@@ -1,4 +1,5 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
+import { ClientPassBar } from "@/components/shared/client-pass-bar";
 import { ArrowLeft, Check } from "lucide-react";
 import { requireOwnedTemplate } from "@/server/auth/guards";
 import { db } from "@/server/db";
@@ -7,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { TemplateExerciseList } from "./exercise-list";
 import { AddExerciseForm } from "./add-exercise-form";
 import { CopyTemplateForm } from "./copy-form";
+import { WarmupEditor } from "./warmup-editor";
 import { pluralWithCount } from "@/lib/format";
+import { resolveTrackingType } from "@/lib/enums";
 
 export const metadata = { title: "Úprava tréninku — Fitness trenér" };
 
@@ -31,7 +34,7 @@ export default async function TemplateDetailPage({
     select: { id: true, name: true, category: true, trackingType: true },
   });
 
-  const [owner, clients] = await Promise.all([
+  const [owner, clients, clientMedia] = await Promise.all([
     template.clientId
       ? db.client.findUnique({
           where: { id: template.clientId },
@@ -43,10 +46,29 @@ export default async function TemplateDetailPage({
       include: { user: { select: { name: true } } },
       orderBy: { createdAt: "asc" },
     }),
+    template.clientId
+      ? db.exerciseMedia.findMany({
+          where: {
+            exerciseId: { in: template.exercises.map((item) => item.exerciseId) },
+            OR: [
+              { clientId: template.clientId },
+              { clientId: null, NOT: { storageKey: { startsWith: "/uploads/" } } },
+            ],
+          },
+          orderBy: { sortOrder: "asc" },
+        })
+      : Promise.resolve([]),
   ]);
+  const mediaByExercise = new Map<string, typeof clientMedia>();
+  for (const media of clientMedia) {
+    const items = mediaByExercise.get(media.exerciseId) ?? [];
+    items.push(media);
+    mediaByExercise.set(media.exerciseId, items);
+  }
 
   return (
     <div className="mx-auto w-full max-w-2xl">
+      {template.clientId && <ClientPassBar clientId={template.clientId} />}
       <Button asChild variant="ghost" className="mb-4">
         <Link href={backHref}>
           <ArrowLeft aria-hidden="true" />
@@ -65,7 +87,12 @@ export default async function TemplateDetailPage({
         {template.estimatedMin ? ` · ${template.estimatedMin} min` : ""}
       </p>
 
-      <Card id="cviky">
+      <WarmupEditor
+        templateId={template.id}
+        initialInstructions={template.warmupInstructions}
+      />
+
+      <Card id="cviky" className="mt-6">
         <CardHeader>
           <CardTitle>
             Cviky v tréninku ({template.exercises.length})
@@ -73,11 +100,13 @@ export default async function TemplateDetailPage({
         </CardHeader>
         <CardContent>
           <TemplateExerciseList
+            templateId={template.id}
+            clientId={template.clientId}
             items={template.exercises.map((item) => ({
               id: item.id,
               exerciseId: item.exerciseId,
               name: item.exercise.name,
-              media: item.exercise.media.map((media) => ({
+              media: (mediaByExercise.get(item.exerciseId) ?? []).filter((media) => media.clientId !== null || !media.storageKey.startsWith("/uploads/")).map((media) => ({
                 id: media.id,
                 kind: media.kind,
                 storageKey: media.storageKey,
@@ -89,7 +118,7 @@ export default async function TemplateDetailPage({
                 reps: set.reps,
                 targetWeight: set.targetWeight,
               })),
-              trackingType: item.exercise.trackingType,
+              trackingType: resolveTrackingType(item.trackingType, item.exercise.trackingType),
             }))}
             autoEditId={edit}
           />

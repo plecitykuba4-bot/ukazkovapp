@@ -1,17 +1,22 @@
 import { Check, LockKeyhole } from "lucide-react";
 import { setTrainingPassUsageAction } from "@/server/actions/trainer";
+import { formatDate, formatDateShort } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function TrainingPassCard({
   name,
   total,
   used,
+  purchasedAt,
+  usageDates = [],
   editable = false,
   clientId,
 }: {
   name: string;
   total: number;
   used: number;
+  purchasedAt?: Date | string | null;
+  usageDates?: Array<Date | string | null>;
   editable?: boolean;
   clientId?: string;
 }) {
@@ -27,10 +32,10 @@ export function TrainingPassCard({
           <p className="text-sm font-bold uppercase tracking-[0.16em] text-primary-strong">
             Tréninková karta
           </p>
-          <h2 className="mt-1 text-2xl font-bold text-foreground">{name}</h2>
+          <h2 className="mt-1 text-3xl font-bold text-foreground">{name}</h2>
         </div>
-        <p className="tabular text-right text-sm font-semibold text-muted-foreground">
-          <span className="block text-2xl font-extrabold text-foreground">
+        <p className="tabular text-right text-lg font-semibold text-muted-foreground">
+          <span className="block text-4xl font-extrabold leading-none text-foreground">
             {Math.max(total - used, 0)}
           </span>
           zbývá
@@ -43,25 +48,33 @@ export function TrainingPassCard({
         </p>
       ) : (
         <div
-          className="mt-7 grid grid-cols-5 gap-3"
+          className="mt-7 grid grid-cols-5 gap-4"
           aria-label={`${used} z ${total} tréninků odcvičeno`}
         >
           {Array.from({ length: total }, (_, index) => {
             const complete = index < used;
+            const usageDate = usageDates[index];
             const content = (
-              <span
-                className={cn(
-                  "flex aspect-square items-center justify-center rounded-full border-2 text-sm font-extrabold transition-all",
-                  complete
-                    ? "border-primary bg-primary text-primary-foreground shadow-[0_0_0_4px_rgb(174_240_0_/_0.14)]"
-                    : "border-border bg-background text-muted-foreground",
-                )}
-              >
-                {complete ? (
-                  <Check aria-hidden="true" className="size-5 stroke-[3]" />
-                ) : (
-                  index + 1
-                )}
+              <span className="flex min-w-0 flex-col items-center gap-1">
+                <span
+                  className={cn(
+                    "flex aspect-square w-full items-center justify-center rounded-full border-2 text-2xl font-extrabold transition-all",
+                    complete
+                      ? "border-primary bg-primary text-primary-foreground shadow-[0_0_0_4px_rgb(174_240_0_/_0.14)]"
+                      : "border-border bg-background text-muted-foreground",
+                  )}
+                >
+                  {complete ? (
+                    <Check aria-hidden="true" className="size-7 stroke-[3]" />
+                  ) : (
+                    index + 1
+                  )}
+                </span>
+                {complete && usageDate ? (
+                  <span className="whitespace-nowrap text-xl font-extrabold leading-none text-muted-foreground">
+                    {formatDateShort(usageDate)}
+                  </span>
+                ) : null}
               </span>
             );
 
@@ -85,9 +98,9 @@ export function TrainingPassCard({
         </div>
       )}
 
-      <div className="mt-5 flex items-center justify-between gap-3 text-sm font-semibold text-muted-foreground">
+      <div className="mt-6 flex items-center justify-between gap-3 text-base font-semibold text-muted-foreground">
         <p>
-          <span className="font-extrabold text-foreground">{used} / {total}</span>{" "}
+          <span className="text-2xl font-extrabold text-foreground">{used} / {total}</span>{" "}
           odcvičeno
         </p>
         {!editable && (
@@ -97,6 +110,11 @@ export function TrainingPassCard({
           </p>
         )}
       </div>
+      {purchasedAt ? (
+        <p className="mt-3 text-right text-base font-semibold text-muted-foreground">
+          Zakoupeno {formatDate(purchasedAt)}
+        </p>
+      ) : null}
     </section>
   );
 }

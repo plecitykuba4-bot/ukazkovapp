@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { ArrowLeft, Dumbbell, TrendingDown, TrendingUp } from "lucide-react";
 import { requireOwnedClient } from "@/server/auth/guards";
 import { db } from "@/server/db";

@@ -3,6 +3,7 @@ import { requireClient } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import {
   getWorkoutDetail,
+  getExerciseHistory,
   getLastPerformance,
   getLastSetPerformances,
 } from "@/server/queries/client";
@@ -10,6 +11,7 @@ import {
   WorkoutMode,
   type WorkoutExerciseView,
 } from "@/components/shared/workout-mode";
+import { resolveTrackingType } from "@/lib/enums";
 
 export const metadata = { title: "Trénink — Fitness trenér" };
 
@@ -27,13 +29,18 @@ export default async function WorkoutPage({
 
   if (workout.status === "COMPLETED") redirect(`/trenink/${workout.id}/souhrn`);
 
-  const [lastPerformance, lastSetPerformances, clientRow] = await Promise.all([
+  const [lastPerformance, lastSetPerformances, exerciseHistory, clientRow] = await Promise.all([
     getLastPerformance(
       client.clientId,
       workout.exercises.map((e) => e.exerciseId),
       workout.id,
     ),
     getLastSetPerformances(
+      client.clientId,
+      workout.exercises.map((e) => e.exerciseId),
+      workout.id,
+    ),
+    getExerciseHistory(
       client.clientId,
       workout.exercises.map((e) => e.exerciseId),
       workout.id,
@@ -59,7 +66,7 @@ export default async function WorkoutPage({
       id: we.id,
       exerciseId: we.exerciseId,
       name: we.exercise.name,
-      trackingType: we.exercise.trackingType,
+      trackingType: resolveTrackingType(we.trackingType, we.exercise.trackingType),
       instructions: we.exercise.instructions,
       restSeconds: we.restSeconds,
       note: we.note,
@@ -98,6 +105,12 @@ export default async function WorkoutPage({
             }
           : null;
       }).filter((set): set is { setNumber: number; weightKg: number; reps: number } => set !== null),
+      history: (exerciseHistory.get(we.exerciseId) ?? []).map((entry) => ({
+        workoutId: entry.workoutId,
+        workoutName: entry.workoutName,
+        startedAt: entry.startedAt.toISOString(),
+        sets: entry.sets,
+      })),
     };
   });
 
@@ -106,6 +119,8 @@ export default async function WorkoutPage({
       workoutId={workout.id}
       workoutName={workout.name}
       startedAt={workout.startedAt.toISOString()}
+      warmupInstructions={workout.warmupInstructions}
+      warmupCompleted={workout.warmupCompletedAt !== null}
       exercises={exercises}
       availableExercises={availableExercises}
     />

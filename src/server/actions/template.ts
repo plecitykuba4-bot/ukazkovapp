@@ -149,6 +149,7 @@ export async function duplicateTemplateAction(
         name,
         description: source.description,
         estimatedMin: source.estimatedMin,
+        warmupInstructions: source.warmupInstructions,
         exercises: {
           create: source.exercises.map((item) => ({
             exerciseId: item.exerciseId,
@@ -156,6 +157,7 @@ export async function duplicateTemplateAction(
             restSeconds: item.restSeconds,
             tempo: item.tempo,
             note: item.note,
+            trackingType: item.trackingType,
             sets: {
               create: item.sets.map((set) => ({
                 setNumber: set.setNumber,
@@ -176,6 +178,31 @@ export async function duplicateTemplateAction(
     console.error("duplicateTemplateAction", error);
     return { ok: false, error: GENERIC_ERROR };
   }
+}
+
+/** Nastaví nebo smaže volitelnou rozcvičku na začátku tréninkového plánu. */
+export async function updateTemplateWarmupAction(
+  templateId: string,
+  instructions: string | null,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const parsed = z.string().trim().max(1500, "Rozcvička může mít nejvýš 1 500 znaků.").nullable().safeParse(instructions);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+
+  const { template } = await requireOwnedTemplate(templateId);
+  try {
+    await db.workoutTemplate.update({
+      where: { id: template.id },
+      data: { warmupInstructions: parsed.data || null },
+    });
+  } catch (error) {
+    console.error("updateTemplateWarmupAction", error);
+    return { ok: false, error: GENERIC_ERROR };
+  }
+
+  revalidatePath(`/treninky/${template.id}`);
+  revalidatePath("/treninky");
+  revalidatePath("/dnes");
+  return { ok: true };
 }
 
 const AddExerciseSchema = z.object({
@@ -228,7 +255,7 @@ export async function addTemplateExerciseAction(
     // Cvik musí patřit témuž trenérovi — jinak by šlo vložit cizí cvik.
     const exercise = await db.exercise.findFirst({
       where: { id: parsed.data.exerciseId, trainerId: trainer.trainerId },
-      select: { id: true },
+      select: { id: true, trackingType: true },
     });
     if (!exercise) return { fieldErrors: { exerciseId: "Cvik nebyl nalezen." } };
 
@@ -239,6 +266,7 @@ export async function addTemplateExerciseAction(
         templateId: template.id,
         exerciseId: exercise.id,
         sortOrder: nextOrder,
+        trackingType: exercise.trackingType,
         restSeconds: parsed.data.restSeconds,
         note: parsed.data.note || null,
         // Všechny série stejné; trenér je pak může rozepsat jednotlivě.
@@ -277,7 +305,7 @@ export async function quickAddTemplateExerciseAction(
     }),
     db.exercise.findFirst({
       where: { id: exerciseId, trainerId: trainer.trainerId },
-      select: { id: true },
+      select: { id: true, trackingType: true },
     }),
   ]);
 
@@ -290,6 +318,7 @@ export async function quickAddTemplateExerciseAction(
         templateId: template.id,
         exerciseId: exercise.id,
         sortOrder: (template.exercises[0]?.sortOrder ?? -1) + 1,
+        trackingType: exercise.trackingType,
         restSeconds: 90,
         sets: {
           create: Array.from({ length: 3 }, (_, index) => ({
@@ -360,16 +389,15 @@ export async function updateTemplateExerciseAction(
     // Série přepisujeme celé — je to jednodušší i spolehlivější než
     // dopočítávat, které přibyly, ubyly nebo se změnily.
     await db.$transaction([
-      db.exercise.update({
-        where: { id: item.exerciseId },
-        data: { trackingType: parsed.data.trackingType },
-      }),
       db.workoutTemplateSet.deleteMany({
         where: { templateExerciseId: item.id },
       }),
       db.workoutTemplateExercise.update({
         where: { id: item.id },
         data: {
+          // Typ měření patří jen tomuto cviku v plánu klienta. Knihovnu cviků
+          // neměníme, jinak by se změna propsala všem ostatním klientům.
+          trackingType: parsed.data.trackingType,
           restSeconds: parsed.data.restSeconds,
           note: parsed.data.note || null,
           sets: {

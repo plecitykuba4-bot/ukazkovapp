@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { LogOut, UserCircle } from "lucide-react";
 import { logoutAction } from "@/server/auth/actions";
 import { NotificationBell } from "@/components/shared/notification-bell";

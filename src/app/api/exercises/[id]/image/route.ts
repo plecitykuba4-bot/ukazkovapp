@@ -27,19 +27,34 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ) {
   const user = await getSessionUser();
-  if (!user?.trainerId) return Response.json({ error: "Nepřihlášený trenér." }, { status: 401 });
+  if (!user || (!user.trainerId && !user.clientId)) return Response.json({ error: "Přihlaste se." }, { status: 401 });
 
   const { id } = await context.params;
   const exercise = await db.exercise.findFirst({
-    where: { id, trainerId: user.trainerId },
+    where: { id, ...(user.trainerId ? { trainerId: user.trainerId } : { trainer: { clients: { some: { id: user.clientId! } } } }) },
     select: { id: true },
   });
   if (!exercise) return Response.json({ error: "Cvik nebyl nalezen." }, { status: 404 });
 
   const formData = await request.formData();
   const file = formData.get("image");
+  const templateId = formData.get("templateId");
+  const workoutId = formData.get("workoutId");
   if (!(file instanceof File) || file.size === 0) {
     return Response.json({ error: "Vyberte fotku z galerie." }, { status: 400 });
+  }
+  if (!user.clientId && (typeof templateId !== "string" || !templateId)) {
+    return Response.json({ error: "Chybí trénink klienta." }, { status: 400 });
+  }
+  const template = user.clientId ? await db.workout.findFirst({
+    where: { id: typeof workoutId === "string" ? workoutId : "", clientId: user.clientId, exercises: { some: { exerciseId: id } } },
+    select: { clientId: true },
+  }) : await db.workoutTemplate.findFirst({
+    where: { id: templateId as string, trainerId: user.trainerId! },
+    select: { clientId: true },
+  });
+  if (!template?.clientId) {
+    return Response.json({ error: "Fotky lze přidat jen do tréninku konkrétního klienta." }, { status: 400 });
   }
   const isImage = IMAGE_TYPES.has(file.type);
   const videoExtension = VIDEO_EXTENSIONS[file.type];
@@ -64,11 +79,15 @@ export async function POST(
       const input = file.type === "image/heic" || file.type === "image/heif"
         ? Buffer.from(await convertHeic({ buffer: source, format: "JPEG", quality: 0.9 }))
         : source;
-      const optimized = await sharp(input)
-        .rotate()
-        .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
-        .jpeg({ quality: 80, mozjpeg: true })
-        .toBuffer();
+      // Klientská aplikace už běžné fotky převádí na malý JPEG. Jejich
+      // opětovné zpracování Sharpem na pomalejším VPS bylo hlavní prodleva.
+      const optimized = file.type === "image/jpeg" && source.byteLength <= 1_200_000
+        ? source
+        : await sharp(input)
+            .rotate()
+            .resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true, fastShrinkOnLoad: true })
+            .jpeg({ quality: 72, mozjpeg: true })
+            .toBuffer();
       kind = "IMAGE";
       filename = `${exercise.id}-${randomUUID()}.jpg`;
       await writeFile(path.join(directory, filename), optimized);
@@ -86,11 +105,11 @@ export async function POST(
   }
 
   const lastMedia = await db.exerciseMedia.findFirst({
-    where: { exerciseId: exercise.id }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true },
+    where: { exerciseId: exercise.id, clientId: template.clientId }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true },
   });
   const storageKey = `/uploads/exercises/${filename}`;
   await db.exerciseMedia.create({
-    data: { exerciseId: exercise.id, kind, storageKey, sortOrder: (lastMedia?.sortOrder ?? -1) + 1 },
+    data: { exerciseId: exercise.id, clientId: template.clientId, kind, storageKey, sortOrder: (lastMedia?.sortOrder ?? -1) + 1 },
   });
 
   return Response.json({ ok: true, storageKey });
@@ -103,16 +122,23 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
 
   const { id: exerciseId } = await context.params;
   const mediaId = new URL(request.url).searchParams.get("mediaId");
-  if (!mediaId) return Response.json({ error: "Chybí položka galerie." }, { status: 400 });
+  const templateId = new URL(request.url).searchParams.get("templateId");
+  if (!mediaId || !templateId) return Response.json({ error: "Chybí položka galerie nebo trénink." }, { status: 400 });
+  const template = await db.workoutTemplate.findFirst({
+    where: { id: templateId, trainerId: user.trainerId },
+    select: { clientId: true },
+  });
+  if (!template?.clientId) return Response.json({ error: "Fotku nelze z tohoto tréninku smazat." }, { status: 400 });
   const media = await db.exerciseMedia.findFirst({
-    where: { id: mediaId, exerciseId, exercise: { trainerId: user.trainerId } },
+    where: { id: mediaId, exerciseId, clientId: template.clientId, exercise: { trainerId: user.trainerId } },
     select: { id: true, storageKey: true },
   });
   if (!media) return Response.json({ error: "Soubor nebyl nalezen." }, { status: 404 });
 
   await db.exerciseMedia.delete({ where: { id: media.id } });
   const prefix = "/uploads/exercises/";
-  if (media.storageKey.startsWith(prefix)) {
+  const remainingReferences = await db.exerciseMedia.count({ where: { OR: [{ storageKey: media.storageKey }, { posterKey: media.storageKey }] } });
+  if (media.storageKey.startsWith(prefix) && remainingReferences === 0) {
     const filename = path.basename(media.storageKey);
     await rm(path.join(process.cwd(), "public", "uploads", "exercises", filename), { force: true }).catch(() => undefined);
     await rm(path.join(process.cwd(), "uploads", "exercises", filename), { force: true }).catch(() => undefined);

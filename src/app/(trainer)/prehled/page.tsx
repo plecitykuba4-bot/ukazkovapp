@@ -1,7 +1,10 @@
-import Link from "next/link";
-import { Users, CalendarCheck, CheckCircle2, TrendingUp } from "lucide-react";
+import Link from "@/components/ui/app-link";
+import { Users, CalendarCheck, CheckCircle2, TrendingUp, CalendarDays, ChevronRight, Repeat } from "lucide-react";
 import { requireTrainer } from "@/server/auth/guards";
 import { getTrainerOverview } from "@/server/queries/trainer";
+import { getTrainerToday } from "@/server/queries/calendar";
+import { getRvx, hasMod } from "@/server/rvx";
+import { calendarEnabledFor } from "@/server/calendar/access";
 import { StatsCard } from "@/components/shared/stats-card";
 import { EmptyState } from "@/components/shared/states";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,7 +22,8 @@ export const metadata = { title: "Přehled — Fitness trenér" };
 
 export default async function OverviewPage() {
   const trainer = await requireTrainer();
-  const data = await getTrainerOverview(trainer.trainerId);
+  const calendar = calendarEnabledFor(trainer.role) && hasMod(await getRvx(), "terminy");
+  const [data, todayBookings] = await Promise.all([getTrainerOverview(trainer.trainerId), calendar ? getTrainerToday(trainer.trainerId) : Promise.resolve([])]);
 
   return (
     <div className="mx-auto w-full max-w-5xl">
@@ -30,6 +34,31 @@ export default async function OverviewPage() {
         </div>
         <ThemeToggle />
       </div>
+
+      {calendar && <Card className="mb-6 overflow-hidden">
+        <Link href="/kalendar?pohled=den" className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 hover:bg-primary/10">
+          <span className="flex items-center gap-2 text-lg font-bold">
+            <CalendarDays aria-hidden="true" className="size-5 text-primary-strong" />
+            Dnes v kalendáři
+          </span>
+          <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
+        </Link>
+        {todayBookings.length === 0 ? (
+          <p className="px-4 py-4 text-muted-foreground">Dnes nemáš žádný trénink.</p>
+        ) : (
+          <ul className="flex gap-2 overflow-x-auto p-3">
+            {todayBookings.map((b) => (
+              <li key={b.id} className={`min-w-28 rounded-[12px] p-3 ${b.pending ? "border-2 border-warning/70! bg-warning/10" : "bg-foreground text-background"}`}>
+                <p className="flex items-center gap-1.5 text-lg font-extrabold tabular-nums">
+                  {b.time}
+                  {b.recurring && <Repeat aria-label="pravidelně" className="size-3.5 text-primary" />}
+                </p>
+                <p className="truncate text-sm font-semibold opacity-80">{b.name}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatsCard

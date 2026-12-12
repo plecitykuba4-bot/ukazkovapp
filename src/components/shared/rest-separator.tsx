@@ -75,7 +75,7 @@ export function RestSeparator({
               setDraftSeconds(String(seconds));
               setEditing(true);
             }}
-            className="text-sm font-semibold text-sky-500 underline-offset-2 hover:text-sky-600 hover:underline"
+            className="text-lg font-bold text-sky-500 underline-offset-2 hover:text-sky-600 hover:underline"
             aria-label={`Pauza ${formatCountdown(seconds)}. Klepnutím upravit.`}
           >
             Pauza {formatCountdown(seconds)}

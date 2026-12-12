@@ -100,7 +100,14 @@ export async function requireOwnedExercise(exerciseId: string) {
   const trainer = await requireTrainer();
   const exercise = await db.exercise.findFirst({
     where: { id: exerciseId, trainerId: trainer.trainerId },
-    include: { media: { orderBy: { sortOrder: "asc" } } },
+    // Knihovna cviků ukazuje jen obecnou externí techniku. Fotky pořízené
+    // pro klienta sem nepatří a nesmí se odsud hromadně smazat.
+    include: {
+      media: {
+        where: { clientId: null, NOT: { storageKey: { startsWith: "/uploads/" } } },
+        orderBy: { sortOrder: "asc" },
+      },
+    },
   });
   if (!exercise) notFound();
   return { trainer, exercise };
@@ -115,7 +122,7 @@ export async function requireOwnedTemplate(templateId: string) {
       exercises: {
         orderBy: { sortOrder: "asc" },
         include: {
-          exercise: { include: { media: { orderBy: { sortOrder: "asc" } } } },
+          exercise: true,
           sets: { orderBy: { setNumber: "asc" } },
         },
       },

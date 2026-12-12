@@ -117,7 +117,8 @@ export function EditExerciseForm({
           />
         </Field>
 
-        <Field id="trackingType" label="Jak se výkon měří">
+        <Field id="trackingType" label="Jak se výkon měří"
+          hint="Výchozí pro nově přidané cviky. U konkrétního klienta to změníte v jeho tréninku.">
           <select
             id="trackingType"
             name="trackingType"

@@ -42,9 +42,13 @@ export type Item = {
 export function TemplateExerciseList({
   items,
   autoEditId,
+  templateId,
+  clientId,
 }: {
   items: Item[];
   autoEditId?: string;
+  templateId: string;
+  clientId: string | null;
 }) {
   if (items.length === 0) {
     return (
@@ -64,6 +68,8 @@ export function TemplateExerciseList({
           isFirst={index === 0}
           isLast={index === items.length - 1}
           initiallyEditing={item.id === autoEditId}
+          templateId={templateId}
+          clientId={clientId}
         />
       ))}
     </ol>
@@ -80,12 +86,16 @@ function ExerciseRow({
   isFirst,
   isLast,
   initiallyEditing,
+  templateId,
+  clientId,
 }: {
   item: Item;
   index: number;
   isFirst: boolean;
   isLast: boolean;
   initiallyEditing: boolean;
+  templateId: string;
+  clientId: string | null;
 }) {
   const [editing, setEditing] = useState(initiallyEditing);
   const router = useRouter();
@@ -159,7 +169,11 @@ function ExerciseRow({
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-lg font-bold">{item.name}</p>
-          <ExerciseImageUpload exerciseId={item.exerciseId} media={item.media} />
+          {clientId ? (
+            <ExerciseImageUpload exerciseId={item.exerciseId} templateId={templateId} media={item.media} />
+          ) : (
+            <p className="mt-2 text-sm text-muted-foreground">Fotky a videa se přidávají až v tréninku konkrétního klienta.</p>
+          )}
 
           {editing ? (
             <div className="mt-2 flex flex-col gap-2">

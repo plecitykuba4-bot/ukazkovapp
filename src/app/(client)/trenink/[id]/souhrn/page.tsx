@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, Dumbbell } from "lucide-react";
 import { requireClient } from "@/server/auth/guards";
@@ -15,6 +15,7 @@ import {
   formatNumber,
   formatWeight,
 } from "@/lib/format";
+import { resolveTrackingType } from "@/lib/enums";
 
 export const metadata = { title: "Trénink dokončen — Fitness trenér" };
 
@@ -92,9 +93,9 @@ export default async function SummaryPage({
                 </p>
               ) : (
                 <div className="overflow-hidden rounded-[var(--radius-button)] border border-border">
-                  <div className={`grid ${item.exercise.trackingType === "TIME" ? "grid-cols-[0.8fr_2.2fr]" : "grid-cols-[0.8fr_1.2fr_1fr]"} bg-primary/10 px-3 py-2 text-sm font-bold text-muted-foreground`}>
+                  <div className={`grid ${resolveTrackingType(item.trackingType, item.exercise.trackingType) === "TIME" ? "grid-cols-[0.8fr_2.2fr]" : "grid-cols-[0.8fr_1.2fr_1fr]"} bg-primary/10 px-3 py-2 text-sm font-bold text-muted-foreground`}>
                     <span>Série</span>
-                    {item.exercise.trackingType === "TIME" ? (
+                    {resolveTrackingType(item.trackingType, item.exercise.trackingType) === "TIME" ? (
                       <span>Čas</span>
                     ) : (
                       <>
@@ -106,12 +107,12 @@ export default async function SummaryPage({
                   {item.sets.map((set) => (
                     <div
                       key={set.id}
-                      className={`grid min-h-touch ${item.exercise.trackingType === "TIME" ? "grid-cols-[0.8fr_2.2fr]" : "grid-cols-[0.8fr_1.2fr_1fr]"} items-center border-t border-border px-3 text-base`}
+                      className={`grid min-h-touch ${resolveTrackingType(item.trackingType, item.exercise.trackingType) === "TIME" ? "grid-cols-[0.8fr_2.2fr]" : "grid-cols-[0.8fr_1.2fr_1fr]"} items-center border-t border-border px-3 text-base`}
                     >
                       <span className="flex size-7 items-center justify-center rounded-full bg-primary/15 font-bold text-primary-strong">
                         {set.setNumber}
                       </span>
-                      {item.exercise.trackingType === "TIME" ? (
+                      {resolveTrackingType(item.trackingType, item.exercise.trackingType) === "TIME" ? (
                         <span className="tabular font-extrabold">{set.reps} sekund</span>
                       ) : (
                         <>

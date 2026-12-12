@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { ArrowLeft, ShieldCheck, Users } from "lucide-react";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";

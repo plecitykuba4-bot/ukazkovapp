@@ -1,6 +1,7 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import {
   CalendarCheck2,
+  CalendarDays,
   ChevronRight,
   CreditCard,
   Dumbbell,
@@ -8,6 +9,9 @@ import {
 } from "lucide-react";
 import { requireClient } from "@/server/auth/guards";
 import { getClientTemplates, getInProgressWorkout } from "@/server/queries/client";
+import { getClientNextBooking } from "@/server/queries/calendar";
+import { getRvx, hasMod } from "@/server/rvx";
+import { calendarEnabledFor } from "@/server/calendar/access";
 import { db } from "@/server/db";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -31,7 +35,7 @@ export const metadata = { title: "Domů — Fitness trenér" };
  */
 export default async function TodayPage() {
   const client = await requireClient();
-  const [inProgress, templates, lastWorkout, workoutsThisWeek, pass] =
+  const [inProgress, templates, lastWorkout, workoutsThisWeek, pass, nextBooking] =
     await Promise.all([
     getInProgressWorkout(client.clientId),
     getClientTemplates(client.clientId),
@@ -56,6 +60,7 @@ export default async function TodayPage() {
       where: { clientId: client.clientId },
       select: { totalSessions: true, usedSessions: true },
     }),
+    calendarEnabledFor(client.role) && hasMod(await getRvx(), "terminy") ? getClientNextBooking(client.clientId) : Promise.resolve(undefined),
   ]);
 
   const sessionsLeft = Math.max(
@@ -76,6 +81,19 @@ export default async function TodayPage() {
       <p className="mb-6 mt-2 rounded-[var(--radius-button)] border-l-4 border-primary bg-primary/10 px-4 py-3 text-base italic text-muted-foreground">
         „Malé kroky každý den vedou k velkým výsledkům.“
       </p>
+
+      {nextBooking !== undefined && <Link href="/terminy" className="mb-7 flex items-center gap-3 rounded-[var(--radius-card)] border-t-[3px] border-primary bg-foreground p-4 text-background">
+        <CalendarDays aria-hidden="true" className="size-6 shrink-0 text-primary" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold opacity-65">
+            {nextBooking ? (nextBooking.pending ? "Čeká na potvrzení" : "Příští trénink") : "Rezervace"}
+          </span>
+          <span className="block text-xl font-extrabold">
+            {nextBooking ? nextBooking.label : "Zapsat se na trénink"}
+          </span>
+        </span>
+        <ChevronRight aria-hidden="true" className="size-5 shrink-0 opacity-65" />
+      </Link>}
 
       <section className="mb-7" aria-labelledby="quick-overview">
         <h2 id="quick-overview" className="mb-3 text-2xl font-bold">

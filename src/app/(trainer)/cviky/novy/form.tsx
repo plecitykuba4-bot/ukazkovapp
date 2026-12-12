@@ -59,7 +59,8 @@ export function NewExerciseForm({ navrat }: { navrat?: string }) {
         <Input id="muscleGroup" name="muscleGroup" placeholder="Velký prsní sval" required />
       </Field>
 
-      <Field id="trackingType" label="Jak se výkon měří">
+      <Field id="trackingType" label="Jak se výkon měří"
+          hint="Výchozí pro nově přidané cviky. U konkrétního klienta to změníte v jeho tréninku.">
         <select
           id="trackingType"
           name="trackingType"

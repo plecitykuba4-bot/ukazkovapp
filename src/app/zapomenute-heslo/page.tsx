@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { KeyRound } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { ForgotPasswordForm } from "./form";

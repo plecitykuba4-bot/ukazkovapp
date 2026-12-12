@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { requireClient } from "@/server/auth/guards";
 import { getClientTemplates, getInProgressWorkout } from "@/server/queries/client";
 import { Card } from "@/components/ui/card";

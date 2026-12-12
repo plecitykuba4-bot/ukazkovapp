@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Check, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -50,7 +50,37 @@ export function SearchableSelect({
   const [open, setOpen] = useState(false);
   const [hasSelection, setHasSelection] = useState(Boolean(initial));
   const [category, setCategory] = useState("");
+  const [mobileListHeight, setMobileListHeight] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const updateMobileListHeight = useCallback(() => {
+    const input = inputRef.current;
+    if (!input || !window.matchMedia("(max-width: 767px)").matches) {
+      setMobileListHeight(null);
+      return;
+    }
+
+    // `100dvh` na iOS nemusí při vytažené klávesnici odpovídat skutečně
+    // viditelné ploše. visualViewport ano. Rezerva 88 px je pro spodní
+    // navigaci a malý odstup, aby poslední výsledek vždy šel stisknout.
+    const visibleHeight = window.visualViewport?.height ?? window.innerHeight;
+    const freeHeight = Math.floor(visibleHeight - input.getBoundingClientRect().bottom - 88);
+    setMobileListHeight(Math.max(120, freeHeight));
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const viewport = window.visualViewport;
+    updateMobileListHeight();
+    viewport?.addEventListener("resize", updateMobileListHeight);
+    viewport?.addEventListener("scroll", updateMobileListHeight);
+    window.addEventListener("resize", updateMobileListHeight);
+    return () => {
+      viewport?.removeEventListener("resize", updateMobileListHeight);
+      viewport?.removeEventListener("scroll", updateMobileListHeight);
+      window.removeEventListener("resize", updateMobileListHeight);
+    };
+  }, [open, updateMobileListHeight]);
 
   // Reset stavu při změně resetKey se dělá během renderu, ne v efektu —
   // refy nesmí React číst ani zapisovat při renderu, proto předchozí
@@ -136,8 +166,9 @@ export function SearchableSelect({
             // Na mobilu zvedne pole nad softwarovou klávesnici. Výběr i
             // tlačítka pod ním tak nezůstanou schované za spodním okrajem.
             requestAnimationFrame(() =>
-              inputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }),
+              inputRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
             );
+            requestAnimationFrame(updateMobileListHeight);
           }}
           onBlur={() => setTimeout(() => setOpen(false), 120)}
           onChange={(event) => {
@@ -147,18 +178,19 @@ export function SearchableSelect({
             onValueChange?.("");
             setOpen(true);
           }}
-          className="min-h-touch-lg w-full rounded-[var(--radius-button)] border-2 border-border bg-surface py-2 pl-12 pr-4 text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+          className="min-h-touch-lg w-full scroll-mt-24 rounded-[var(--radius-button)] border-2 border-border bg-surface py-2 pl-12 pr-4 text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
         />
 
         {(open || (alwaysOpen && !hasSelection)) && (
           <ul
             id={listId}
             role="listbox"
+            style={mobileListHeight ? { maxHeight: `${mobileListHeight}px` } : undefined}
             className={cn(
-              "inset-x-0 z-30 max-h-[min(18rem,calc(100dvh-12rem))] overscroll-contain overflow-y-auto rounded-[var(--radius-button)] border border-border bg-surface p-1 shadow-2xl",
+              "inset-x-0 z-30 mt-2 max-h-[min(18rem,calc(100dvh-14rem))] overscroll-contain overflow-y-auto rounded-[var(--radius-button)] border border-border bg-surface p-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] shadow-2xl",
               alwaysOpen
                 ? "relative mt-2 shadow-sm"
-                : "absolute top-[calc(100%+0.35rem)]",
+                : "relative sm:absolute sm:top-[calc(100%+0.35rem)] sm:mt-0",
             )}
           >
           {filtered.length === 0 ? (

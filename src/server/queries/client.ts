@@ -41,7 +41,19 @@ export async function getWorkoutDetail(workoutId: string, clientId: string) {
         orderBy: { sortOrder: "asc" },
         include: {
           exercise: {
-            include: { media: { orderBy: { sortOrder: "asc" } } },
+            include: {
+              // Fotky/videa z telefonu patří jen konkrétnímu klientovi.
+              // Obecné externí odkazy z knihovny lze sdílet bezpečně.
+              media: {
+                where: {
+                  OR: [
+                    { clientId },
+                    { clientId: null, NOT: { storageKey: { startsWith: "/uploads/" } } },
+                  ],
+                },
+                orderBy: { sortOrder: "asc" },
+              },
+            },
           },
           // Předpis sérií (snapshot ze šablony) a skutečně zapsané série.
           targets: { orderBy: { setNumber: "asc" } },
@@ -148,6 +160,90 @@ export async function getLastSetPerformances(
       date: set.completedAt,
     });
   }
+  return result;
+}
+
+/**
+ * Poslední dokončené výkony pro detail cviku během rozcvičeného tréninku.
+ * Vracíme celé odcvičení (ne jen poslední sérii), aby klient viděl, co přesně
+ * dělal minule. Dotaz je vždy omezený klientem ze session.
+ */
+export async function getExerciseHistory(
+  clientId: string,
+  exerciseIds: string[],
+  excludeWorkoutId?: string,
+): Promise<Map<string, Array<{
+  workoutId: string;
+  workoutName: string;
+  startedAt: Date;
+  sets: Array<{ setNumber: number; weightKg: number; reps: number }>;
+}>>> {
+  if (exerciseIds.length === 0) return new Map();
+
+  const sets = await db.workoutSet.findMany({
+    where: {
+      workoutExercise: {
+        exerciseId: { in: exerciseIds },
+        workout: {
+          clientId,
+          status: "COMPLETED",
+          ...(excludeWorkoutId ? { id: { not: excludeWorkoutId } } : {}),
+        },
+      },
+    },
+    orderBy: [
+      { workoutExercise: { workout: { startedAt: "desc" } } },
+      { setNumber: "asc" },
+    ],
+    // V mobilním okně stačí šest posledních odcvičení každého cviku.
+    // Horní limit chrání načtení rozcvičeného tréninku u dlouhé historie.
+    take: 750,
+    select: {
+      setNumber: true,
+      weightKg: true,
+      reps: true,
+      workoutExercise: {
+        select: {
+          exerciseId: true,
+          workout: { select: { id: true, name: true, startedAt: true } },
+        },
+      },
+    },
+  });
+
+  const result = new Map<string, Array<{
+    workoutId: string;
+    workoutName: string;
+    startedAt: Date;
+    sets: Array<{ setNumber: number; weightKg: number; reps: number }>;
+  }>>();
+
+  for (const set of sets) {
+    const exerciseId = set.workoutExercise.exerciseId;
+    const workout = set.workoutExercise.workout;
+    const history = result.get(exerciseId) ?? [];
+    let entry = history.find((item) => item.workoutId === workout.id);
+
+    if (!entry) {
+      // Šest posledních samostatných odcvičení je přehledných a rychlých.
+      if (history.length >= 6) continue;
+      entry = {
+        workoutId: workout.id,
+        workoutName: workout.name,
+        startedAt: workout.startedAt,
+        sets: [],
+      };
+      history.push(entry);
+      result.set(exerciseId, history);
+    }
+
+    entry.sets.push({
+      setNumber: set.setNumber,
+      weightKg: set.weightKg,
+      reps: set.reps,
+    });
+  }
+
   return result;
 }
 
