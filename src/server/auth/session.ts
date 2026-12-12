@@ -39,7 +39,8 @@ export async function createSession(userId: string): Promise<void> {
   const store = await cookies();
   store.set(COOKIE_NAME, sessionId, {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    partitioned: process.env.NODE_ENV === "production",
     // Veřejná produkce musí být vždy pod HTTPS. Přes HTTP se přihlašovací
     // cookie vědomě neposílá — jinak by ji šlo odposlechnout.
     secure: process.env.NODE_ENV === "production",

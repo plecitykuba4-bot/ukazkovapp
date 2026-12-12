@@ -8,6 +8,7 @@ import {
 import { requireTrainer } from "@/server/auth/guards";
 import { AppNav } from "@/components/shared/app-nav";
 import { AppHeader } from "@/components/shared/app-header";
+import { getRvx, hasMod } from "@/server/rvx";
 
 // Knihovna cviků zůstává dostupná při úpravě plánu; samostatná položka by
 // na mobilu zbytečně rozdělovala trenérův hlavní pracovní tok.
@@ -25,6 +26,8 @@ export default async function TrainerLayout({
   children: React.ReactNode;
 }) {
   const trainer = await requireTrainer();
+  const rvx = await getRvx();
+  const items = NAV.filter((i) => (i.href !== "/analytika" || hasMod(rvx, "pokrok")) && (i.href !== "/karty" || hasMod(rvx, "karty")));
 
   // Veřejné demo neodesílá notifikace. Neprovádíme proto při každém
   // přechodu zbytečný databázový dotaz jen kvůli nulovému odznaku.
@@ -32,9 +35,9 @@ export default async function TrainerLayout({
 
   return (
     <div className="min-h-dvh md:pl-64">
-      <AppNav items={NAV} />
+      <AppNav items={items} />
       <AppHeader
-        name={trainer.name}
+        name={rvx?.name || trainer.name}
         profileHref="/nastaveni"
         unreadCount={unread}
       />

@@ -12,10 +12,12 @@ import { Button } from "@/components/ui/button";
  */
 export function AppHeader({
   name,
+  brand,
   profileHref,
   unreadCount,
 }: {
   name: string;
+  brand?: string;
   profileHref: string;
   unreadCount: number;
 }) {
@@ -26,7 +28,7 @@ export function AppHeader({
         className="flex min-h-touch min-w-0 items-center gap-2 rounded-[var(--radius-button)] px-2 hover:bg-surface-muted"
       >
         <UserCircle aria-hidden="true" className="size-5 shrink-0 text-primary-strong" />
-        <span className="truncate text-base font-semibold">{name}</span>
+        <span className="truncate text-base font-semibold">{brand ? `${brand} · ${name}` : name}</span>
       </Link>
 
       <div className="flex shrink-0 items-center gap-2">
