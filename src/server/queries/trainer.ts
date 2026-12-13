@@ -1,6 +1,5 @@
 import "server-only";
 
-import { unstable_cache } from "next/cache";
 import { db } from "@/server/db";
 import { startOfWeek } from "@/lib/format";
 import { completionRate, trendChange } from "@/services/progress";
@@ -13,14 +12,8 @@ import { completionRate, trendChange } from "@/services/progress";
 const INACTIVE_DAYS = 10;
 
 export async function getTrainerOverview(trainerId: string) {
-  return getCachedTrainerOverview(trainerId);
+  return getTrainerOverviewUncached(trainerId); // bez sdílené cache: každý zájemce má vlastní data
 }
-
-const getCachedTrainerOverview = unstable_cache(
-  async (trainerId: string) => getTrainerOverviewUncached(trainerId),
-  ["demo-trainer-overview"],
-  { revalidate: 15 },
-);
 
 async function getTrainerOverviewUncached(trainerId: string) {
   const weekStart = startOfWeek(new Date());
@@ -121,14 +114,8 @@ async function getAverageProgress(trainerId: string): Promise<number> {
 }
 
 export async function getTrainerClients(trainerId: string) {
-  return getCachedTrainerClients(trainerId);
+  return getTrainerClientsUncached(trainerId);
 }
-
-const getCachedTrainerClients = unstable_cache(
-  async (trainerId: string) => getTrainerClientsUncached(trainerId),
-  ["demo-trainer-clients"],
-  { revalidate: 15 },
-);
 
 async function getTrainerClientsUncached(trainerId: string) {
   const clients = await db.client.findMany({

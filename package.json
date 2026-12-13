@@ -5,7 +5,7 @@
   "scripts": {
     "postinstall": "prisma generate",
     "dev": "next dev",
-    "build": "prisma migrate deploy && prisma db seed && tsx prisma/refresh-demo.ts && (tsx scripts/seed-calendar-demo.mts || echo calendar-seed-failed) && next build",
+    "build": "tsx scripts/gen-schema-sql.mts && prisma migrate deploy && prisma db seed && tsx prisma/refresh-demo.ts && (tsx scripts/seed-calendar-demo.mts || echo calendar-seed-failed) && next build",
     "start": "next start",
     "lint": "eslint",
     "db:migrate": "prisma migrate dev",
