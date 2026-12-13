@@ -69,7 +69,7 @@ export async function POST(
   }
 
   // Ukázka na Vercelu nemá zapisovatelný disk: fotku zmenšíme a uložíme přímo do databáze jako data URL.
-  if (process.env.DEMO_MODE === "true") {
+  if (process.env.DEMO_MODE === "true" || process.env.VERCEL) {
     if (!isImage) return Response.json({ error: "V ukázce lze nahrát jen fotku." }, { status: 400 });
     try {
       const raw = Buffer.from(await file.arrayBuffer());
