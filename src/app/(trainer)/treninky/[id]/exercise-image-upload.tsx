@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { ImagePlus, LoaderCircle, Trash2, Video, X, ZoomIn } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 
 type Media = { id: string; kind: string; storageKey: string };
 
@@ -136,7 +137,7 @@ export function ExerciseImageUpload({ exerciseId, templateId, workoutId, media }
         </li>)}
       </ul>}
       {message && <p role="status" className="mt-2 text-sm font-medium text-muted-foreground">{message}</p>}
-      {selectedMedia && (
+      {selectedMedia && typeof document !== "undefined" && createPortal(
         <div role="dialog" aria-modal="true" aria-label={selectedMedia.kind === "VIDEO" ? "Přehrávač videa cviku" : "Náhled fotky cviku"} className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" onClick={() => setSelectedMedia(null)}>
           <div className="relative flex max-h-full w-full max-w-4xl flex-col items-end gap-3" onClick={(event) => event.stopPropagation()}>
             <button type="button" onClick={() => setSelectedMedia(null)} className="flex min-h-touch items-center gap-2 rounded-[var(--radius-button)] bg-surface px-4 font-bold text-foreground"><X aria-hidden="true" className="size-5" />Zavřít náhled</button>
@@ -149,7 +150,8 @@ export function ExerciseImageUpload({ exerciseId, templateId, workoutId, media }
               <img src={mediaSrc(selectedMedia)} alt="Zvětšená fotka techniky cviku" className="max-h-[calc(100dvh-7rem)] w-auto max-w-full rounded-xl object-contain" />
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

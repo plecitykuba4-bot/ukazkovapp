@@ -68,6 +68,25 @@ export async function POST(
     return Response.json({ error: "Video je příliš velké (maximum je 200 MB)." }, { status: 413 });
   }
 
+  // Ukázka na Vercelu nemá zapisovatelný disk: fotku zmenšíme a uložíme přímo do databáze jako data URL.
+  if (process.env.DEMO_MODE === "true") {
+    if (!isImage) return Response.json({ error: "V ukázce lze nahrát jen fotku." }, { status: 400 });
+    try {
+      const raw = Buffer.from(await file.arrayBuffer());
+      const input = file.type === "image/heic" || file.type === "image/heif"
+        ? Buffer.from(await convertHeic({ buffer: raw, format: "JPEG", quality: 0.9 }))
+        : raw;
+      const small = await sharp(input).rotate().resize({ width: 960, height: 960, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 70, mozjpeg: true }).toBuffer();
+      const demoKey = `data:image/jpeg;base64,${small.toString("base64")}`;
+      const last = await db.exerciseMedia.findFirst({ where: { exerciseId: exercise.id, clientId: template.clientId }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
+      await db.exerciseMedia.create({ data: { exerciseId: exercise.id, clientId: template.clientId, kind: "IMAGE", storageKey: demoKey, sortOrder: (last?.sortOrder ?? -1) + 1 } });
+      return Response.json({ ok: true });
+    } catch (error) {
+      console.error("demo media", error);
+      return Response.json({ error: "Tento soubor se nepodařilo zpracovat. Zkuste jinou fotku." }, { status: 422 });
+    }
+  }
+
   const directory = path.join(process.cwd(), "public", "uploads", "exercises");
   await mkdir(directory, { recursive: true });
   const source = Buffer.from(await file.arrayBuffer());
