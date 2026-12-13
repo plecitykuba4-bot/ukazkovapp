@@ -242,11 +242,11 @@ function WeekCell({ cell, onClick }: { cell: TrainerCell; onClick: () => void })
   let cls = "";
 
   if (cell.items.length > 0) {
-    cls = pendingOnly ? "border-[1.5px] border-warning! bg-warning/15 text-warning" : "bg-foreground text-background";
+    cls = pendingOnly ? "border-[1.5px] border-warning! bg-warning/15 text-warning" : "bg-foreground text-background cal-booked";
     content = cell.capacity > 1 || cell.items.length > 1 ? `${cell.items.length}/${cell.capacity}` : first.initials;
   } else if (cell.block) {
     // Obsazeno vypadá jako trénink, jen bez iniciálů.
-    cls = "bg-foreground";
+    cls = "bg-foreground cal-booked";
   } else if (cell.inHours && !cell.past) {
     cls = "border-[1.5px] border-primary! bg-primary/10";
     content = <span aria-hidden="true" className="size-1.5 rounded-full bg-primary-strong" />;
@@ -295,7 +295,7 @@ function DayTiles({ cells, onCell }: { cells: TrainerCell[]; onCell: (cell: Trai
         let cls = "border border-dashed border-border text-muted-foreground";
         let sub: React.ReactNode = "Mimo pracovní dobu";
         if (cell.items.length > 0) {
-          cls = pendingOnly ? "border-2 border-warning! bg-warning/10" : "bg-foreground text-background";
+          cls = pendingOnly ? "border-2 border-warning! bg-warning/10" : "bg-foreground text-background cal-booked";
           sub = (
             <>
               {cell.items.length === 1 ? cell.items[0].clientName : `${cell.items.length} z ${cell.capacity} míst`}
@@ -341,10 +341,10 @@ function Legend() {
   return (
     <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs font-semibold text-muted-foreground">
       {item(<span className="size-3 rounded-[4px] border-[1.5px] border-primary! bg-primary/10" />, "Volno")}
-      {item(<span className="size-3 rounded-[4px] bg-foreground" />, "Trénink")}
-      {item(<span className="relative size-3 rounded-[4px] bg-foreground"><span className="absolute right-0.5 top-0.5 size-1 rounded-full bg-primary" /></span>, "Pravidelný")}
+      {item(<span className="size-3 rounded-[4px] bg-foreground cal-booked" />, "Trénink")}
+      {item(<span className="relative size-3 rounded-[4px] bg-foreground cal-booked"><span className="absolute right-0.5 top-0.5 size-1 rounded-full bg-primary" /></span>, "Pravidelný")}
       {item(<span className="size-3 rounded-[4px] border-[1.5px] border-warning! bg-warning/15" />, "Čeká na potvrzení")}
-      {item(<span className="size-3 rounded-[4px] bg-foreground" />, "Obsazeno (bez jména)")}
+      {item(<span className="size-3 rounded-[4px] bg-foreground cal-booked" />, "Obsazeno (bez jména)")}
     </div>
   );
 }
@@ -361,7 +361,7 @@ function PendingRequests({
   onDecide: (work: () => Promise<CalendarResult>) => void;
 }) {
   return (
-    <Card className="mt-4 border-warning/40! p-4">
+    <Card className="cal-pending mt-4 border-warning/40! p-4">
       <h2 className="text-lg font-bold">Čeká na tebe ({items.length})</h2>
       <ul className="mt-2 flex flex-col divide-y divide-border">
         {items.map((item) => (
